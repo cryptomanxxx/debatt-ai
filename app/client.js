@@ -832,7 +832,7 @@ export default function DebattClient({ initialArticleCount = null }) {
 
       <NewsTicker />
 
-      <main style={{ maxWidth: "800px", margin: "0 auto", padding: "48px 20px" }}>
+      <main style={{ maxWidth: view === "result" && result ? "920px" : "800px", margin: "0 auto", padding: "48px 20px" }}>
 
         {/* ── SUBMIT ── */}
         {view === "submit" && analyzing && (

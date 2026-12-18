@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import ArgumentRoster from "../artikel/[id]/ArgumentRoster";
+import styles from "../artikel/[id]/ArtikelLayout.module.css";
 import { ArtikelRubrik, ArtikelMotivering, ArtikelMedia } from "../artikel/[id]/ArtikelPresentation";
 import { artikelForhandsvisning, artikelKalla } from "../lib/artikelForhandsvisning.mjs";
 
@@ -11,11 +12,11 @@ const field = { display:"block", width:"100%", boxSizing:"border-box", padding:"
 function Forhandsvisning({ artikel }) {
   const { varningar } = artikelForhandsvisning(artikel);
   return (
-    <section aria-label="Förhandsgranskning av artikeln" style={{ background:"#0a0a0a", border:`1px solid ${C.border}`, borderRadius:"6px", margin:"18px 0", padding:"clamp(12px,3vw,24px)", fontFamily:"Georgia, serif", overflowWrap:"anywhere" }}>
+    <section aria-label="Förhandsgranskning av artikeln" className={styles.preview}>
       {varningar.length>0 && <div role="status" style={{border:`1px solid #facc1540`,padding:"10px",borderRadius:"4px",color:"#facc15",fontSize:"13px",marginBottom:"18px",lineHeight:1.5}}>
         {varningar.map(v=><p key={v} style={{margin:"4px 0"}}>{v}</p>)}
       </div>}
-      <div style={{marginBottom:"36px",paddingBottom:"36px",borderBottom:"1px solid #222"}}>
+      <div className={styles.header}>
         <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap",marginBottom:"16px"}}>
           <span style={{fontSize:"11px",fontFamily:"monospace",color:C.green,border:`1px solid ${C.green}40`,padding:"3px 8px",borderRadius:"4px"}}>FÖRHANDSGRANSKNING</span>
           {artikel.kategori && <span style={{fontSize:"11px",color:C.muted,border:"1px solid #333",borderRadius:"20px",padding:"3px 10px"}}>{artikel.kategori}</span>}

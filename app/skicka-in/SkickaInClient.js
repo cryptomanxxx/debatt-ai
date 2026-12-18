@@ -388,7 +388,7 @@ export default function SkickaInClient() {
   return (
     <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "Georgia, serif" }}>
 
-      <main style={{ maxWidth: "800px", margin: "0 auto", padding: "48px 20px" }}>
+      <main style={{ maxWidth: view === "result" && result ? "920px" : "800px", margin: "0 auto", padding: "48px 20px" }}>
         {view === "form" && (
           <div>
             <p style={{ fontSize: "11px", color: C.accentDim, letterSpacing: "0.12em", textTransform: "uppercase", margin: "0 0 10px 0" }}>Artikelinlämning</p>

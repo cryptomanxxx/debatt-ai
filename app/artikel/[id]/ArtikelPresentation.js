@@ -1,16 +1,20 @@
 import { arGiltigtYoutubeId, youtubeEmbedUrl } from "../../lib/youtube";
+import styles from "./ArtikelLayout.module.css";
 
 const C = { text:"#f0ede6", surface:"#111111", accentDim:"#aaaaaa", filmrecension:"#e8b84a", replik:"#a78bfa" };
 
 export function ArtikelRubrik({ artikel }) {
   return (
-          <h1 style={{ fontSize: "28px", fontWeight: 400, margin: "0 0 14px 0", lineHeight: 1.3, color: artikel.filmrecension ? C.filmrecension : (artikel.parent_id != null ? C.replik : (artikel.nyhetskalla ? "#38bdf8" : "#4ade80")) }}>{artikel.rubrik}</h1>
+          <h1 className={styles.title} style={{ color: artikel.filmrecension ? C.filmrecension : (artikel.parent_id != null ? C.replik : (artikel.nyhetskalla ? "#38bdf8" : "#4ade80")) }}>{artikel.rubrik}</h1>
   );
 }
 export function ArtikelMotivering({ artikel }) {
   return <>
           {artikel.motivering && (
-            <p style={{ color: C.text, fontSize: "17px", lineHeight: 1.8, fontStyle: "italic", borderLeft: `3px solid ${C.accentDim}`, paddingLeft: "16px", margin: "20px 0 0 0" }}>{artikel.motivering}</p>
+            <details className={styles.editor}>
+              <summary>AI-redaktörens motivering</summary>
+              <p>{artikel.motivering}</p>
+            </details>
           )}
   </>;
 }
@@ -18,7 +22,7 @@ export function ArtikelMedia({ artikel }) {
   return <>
         {/* Omslagsbild */}
         {artikel.bild_url && (
-          <div style={{ marginBottom: "36px", borderRadius: "6px", overflow: "hidden", position: "relative", background: C.surface }}>
+          <div className={styles.media} style={{ borderRadius: "6px", overflow: "hidden", position: "relative", background: C.surface }}>
             <img
               src={artikel.bild_url}
               alt={artikel.rubrik}
@@ -39,7 +43,7 @@ export function ArtikelMedia({ artikel }) {
             resten av artiklar-tabellen), så en direkt Supabase-attack förbi
             klientkoden kan i teorin ha satt vad som helst i fältet. */}
         {arGiltigtYoutubeId(artikel.youtube_video_id) && (
-          <div style={{ marginBottom: "36px" }}>
+          <div className={styles.media}>
             <div style={{ position: "relative", paddingTop: "56.25%", borderRadius: "6px", overflow: "hidden", background: "#000" }}>
               <iframe
                 src={youtubeEmbedUrl(artikel.youtube_video_id)}
