@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { artikelStycken, artikelForhandsvisning, artikelKalla, enkelFormatRevision } from "../app/lib/artikelForhandsvisning.mjs";
+import { artikelStycken, artikelForhandsvisning, artikelKalla, artikelUpplasning } from "../app/lib/artikelForhandsvisning.mjs";
 import { skapaAgentGodkannande, giltigtAgentGodkannande, matcharSparadAgentArtikel } from "../app/lib/agentArtikelGodkannande.mjs";
 import { publiceringsToken, publiceringsTokenMatchar } from "../app/lib/inlamning.mjs";
 
@@ -13,11 +13,10 @@ test("Förhandsgranskning använder exakt text- och länktokens från lässidan 
   const model=artikelStycken(row.artikel,artikelKalla(row));
   assert.deepEqual(preview.stycken,model.tokensPerStycke);
   assert.equal(model.paragraphs.length,3);
-  assert.deepEqual(model.tokensPerStycke[2][1],{type:"link",href:"https://example.com",text:"Källa"});
-  assert.match(preview.varningar[0],/h3, p/);
-  assert.equal(preview.formateringsforslag,'Inledning.\n\nReferenser\n\n<a target="_blank" href="https://example.com">Källa</a>');
-  assert.equal(enkelFormatRevision("Kod: `x`\n<p>Exempel</p>"),null);
-  assert.equal(enkelFormatRevision("<p><script>foo</script></p>"),null);
+  assert.deepEqual(model.tokensPerStycke[2][0],{type:"element",tag:"p",children:[{type:"link",href:"https://example.com",text:"Källa"}]});
+  assert.deepEqual(preview.varningar,[]);
+  assert.equal(preview.formateringsforslag,null);
+  assert.deepEqual(model.tokensPerStycke[1],[{type:"element",tag:"h3",children:[{type:"text",value:"Referenser"}]}]);
   assert.equal(preview.artikel.youtube_video_id,"dQw4w9WgXcQ");
   assert.deepEqual(preview.kallank,artikelKalla(row));
 });
@@ -73,4 +72,59 @@ test("Webbens preview använder publicerade komponenter och röstar inte; båda 
   assert.match(agent,/if \(body.mode === "confirm"\)/);
   assert.match(agent,/publiceraInlamning\(key, inl, \{ franStatus:"inkorg", artikelrad:receipt.artikel \}\)/);
   assert.match(publish,/if \(\(\(await lasRes.json\(\)\) \|\| \[\]\).length === 0\) return \{ konflikt: true \}/);
+});
+
+test("Stycken, rubriker, listor och textformatering utan attribut renderas likadant i preview och artikel", () => {
+  const artikel='<p>Inledning <strong>viktig</strong> och <em>kursiv</em>.</p>\n\n<h3>Rubrik</h3>\n\n<ul>\n<li>Första.</li>\n<li><a href="https://example.org/?a=1&amp;b=2">Källa &amp; text</a>.</li>\n</ul>\n\n<ol><li>Nummer <u>ett</u><br/>Rad två</li></ol>';
+  const preview=artikelForhandsvisning({...row,artikel,nyhetskalla:null});
+  const m=artikelStycken(artikel);
+  assert.equal(m.paragraphs.length,4);
+  assert.deepEqual(preview.stycken,m.tokensPerStycke);
+  assert.deepEqual(preview.varningar,[]);
+  assert.equal(m.tokensPerStycke[0][0].children[1].tag,"strong");
+  assert.equal(m.tokensPerStycke[1][0].tag,"h3");
+  const list=m.tokensPerStycke[2][0];
+  assert.equal(list.tag,"ul");
+  assert.equal(list.children.length,2);
+  assert.equal(list.children[1].tag,"li");
+  assert.deepEqual(list.children[1].children[0],{type:"link",href:"https://example.org/?a=1&b=2",text:"Källa & text"});
+  assert.equal(m.tokensPerStycke[3][0].tag,"ol");
+  assert.match(artikelUpplasning(artikel),/Rubrik/);
+  assert.match(artikelUpplasning(artikel),/Källa & text/);
+  assert.doesNotMatch(artikelUpplasning(artikel),/<\/?(?:p|h3|li|ul|a)\b/i);
+});
+
+test("Ogiltiga och obalanserade taggar, kodexempel och XSS-attribut blir aldrig element", () => {
+  for (const artikel of [
+    '<p onclick="alert(1)">Text</p>',
+    '<p>Text</h3>',
+    '<img src=x onerror=alert(1)>',
+    '<iframe src="https://example.com"></iframe>',
+    '<script>alert(1)</script>',
+    '<ul>otillåten text</ul>',
+    '<p><h3>Felaktig nästling</h3></p>',
+    '<li>Utanför lista</li>',
+    'Kod: `<strong>inte fet</strong>`',
+    '<p>Öppet stycke',
+    '<code><p>Kod</p></code>',
+  ]) {
+    const preview=artikelForhandsvisning({...row,artikel,nyhetskalla:null});
+    assert.equal(preview.stycken[0][0].type,"text",artikel);
+    assert.ok(preview.varningar.length,artikel);
+    assert.equal(preview.formateringsforslag,null,artikel);
+  }
+  const p=artikelForhandsvisning({...row,artikel:'<p><a href="javascript:alert(1)">Källa</a> <a onclick="alert(2)" href="https://example.org">OK</a></p>',nyhetskalla:null});
+  assert.equal(p.stycken[0][0].children[0].type,"unsafe-anchor");
+  assert.deepEqual(p.stycken[0][0].children[2],{type:"link",href:"https://example.org",text:"OK"});
+  assert.equal(p.varningar.length,1);
+});
+
+test("Autolänkar källnamn inuti formaterad text och bevarar äldre styckeindex", () => {
+  const artikel='Före.\n\n<h3>Rubrik</h3>\n\n<p><strong>Källan</strong> nämns. <a href="https://example.org">Källan</a></p>\n\nEfter.';
+  const m=artikelStycken(artikel,{namn:"Källan",url:"https://example.com"});
+  assert.equal(m.matchIndex,2);
+  assert.deepEqual(m.paragraphs,artikel.split("\n\n"));
+  assert.deepEqual(m.tokensPerStycke[2][0].children[0].children[0],{type:"link",href:"https://example.com",text:"Källan"});
+  assert.deepEqual(m.tokensPerStycke[2][0].children[2],{type:"link",href:"https://example.org",text:"Källan"});
+  assert.equal(m.tokensPerStycke[3][0].value,"Efter.");
 });

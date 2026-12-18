@@ -1,0 +1,114 @@
+// Begränsad, miljöoberoende artikelmarkup. Inga användarattribut eller
+// HTML-strängar skickas till DOM:en. Tillåtna taggar blir strukturerade tokens.
+import { parseRawAnchors, insertNamedLink } from "./rawAnchors.mjs";
+
+const INLINE = new Set(["strong", "b", "em", "i", "u", "br"]);
+const BLOCK = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol"]);
+const LIST = new Set(["ul", "ol"]);
+const TAG = /<!--[^]*?-->|<\/?[a-z][a-z0-9:-]*(?:"[^"]*"|'[^']*'|[^"'>])*?>/gi;
+const SIMPLE_TAG = /^<(\/?)([a-z][a-z0-9]*)(\s*\/?)>$/i;
+const MAX_DEPTH = 32;
+
+function allowedChild(parent, child) {
+  if (LIST.has(parent)) return child === "li";
+  if (child === "li") return false;
+  if (parent === null || parent === "li") return INLINE.has(child) || BLOCK.has(child);
+  return INLINE.has(child);
+}
+
+function decodeEntities(value) {
+  // Bara några vanliga skrivtecken. Resultatet blir alltid text, aldrig markup.
+  return value.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, entity) =>
+    ({ amp:"&", lt:"<", gt:">", quot:'"', apos:"'", nbsp:"\u00a0", "#39":"'" })[entity]);
+}
+
+function legacyTokens(paragraph) {
+  return parseRawAnchors(paragraph) || [{ type:"text", value:paragraph }];
+}
+
+export function parseArtikelMarkup(paragraph) {
+  const original = legacyTokens(paragraph);
+  // Markdown-kod och explicita kodexempel ska kunna visa HTML-syntax.
+  if (/\x60|<\s*\/?(?:pre|code)\b/i.test(paragraph)) return original;
+  const root = { tag:null, children:[] };
+  const stack = [root];
+  const current = () => stack[stack.length - 1];
+  function append(token) {
+    // Whitespace mellan listpunkterna är inte eget innehåll i en lista.
+    if (LIST.has(current().tag)) {
+      if (token.type === "text" && !token.value.trim()) return true;
+      if (token.type !== "element" || token.tag !== "li") return false;
+    }
+    current().children.push(token);
+    return true;
+  }
+  function text(value) {
+    return !value || append({ type:"text", value:decodeEntities(value) });
+  }
+
+  for (const token of original) {
+    if (token.type !== "text") {
+      const t = token.type === "link" ? {
+        ...token, href:token.href.replace(/&amp;/g, "&"), text:decodeEntities(token.text),
+      } : token;
+      if (!append(t)) return original;
+      continue;
+    }
+    let last = 0;
+    for (const match of token.value.matchAll(TAG)) {
+      if (!text(token.value.slice(last, match.index))) return original;
+      last = match.index + match[0].length;
+      const parsed = SIMPLE_TAG.exec(match[0]);
+      const tag = parsed?.[2].toLowerCase();
+      if (!parsed || !(INLINE.has(tag) || BLOCK.has(tag) || tag === "li")) {
+        // Okänd tagg, kommentar eller attribut: behåll synlig och overksam.
+        if (!append({ type:"text", value:match[0] })) return original;
+        continue;
+      }
+      const closing = Boolean(parsed[1]);
+      const selfClosing = parsed[3].trim() === "/";
+      if (closing) {
+        if (selfClosing || tag === "br" || current().tag !== tag) return original;
+        stack.pop();
+        continue;
+      }
+      if (!allowedChild(current().tag, tag) || (selfClosing && tag !== "br")) return original;
+      const node = { type:"element", tag, children:[] };
+      if (!append(node)) return original;
+      if (tag !== "br") {
+        stack.push(node);
+        if (stack.length > MAX_DEPTH) return original;
+      }
+    }
+    if (!text(token.value.slice(last))) return original;
+  }
+  // Ett obalanserat stycke visas som text i stället för att gissa.
+  return stack.length === 1 ? root.children : original;
+}
+
+// Autolänka källnamnet i synlig text i dokumentordning, även i formaterad
+// text; aldrig i redan befintlig länks egen text eller taggens namn.
+export function insertArtikelKallank(tokens, namn, href) {
+  for (let i=0; i<tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === "element") {
+      const result = insertArtikelKallank(t.children, namn, href);
+      if (result.found) return { tokens:[...tokens.slice(0,i), {...t,children:result.tokens}, ...tokens.slice(i+1)], found:true };
+    } else if (t.type === "text") {
+      const result = insertNamedLink([t], namn, href);
+      if (result.found) return { tokens:[...tokens.slice(0,i), ...result.tokens, ...tokens.slice(i+1)], found:true };
+    }
+  }
+  return { tokens, found:false };
+}
+
+export function artikelTokensText(tokens) {
+  return tokens.map(t => {
+    if (t.type === "element") {
+      if (t.tag === "br") return "\n";
+      const text = artikelTokensText(t.children);
+      return INLINE.has(t.tag) ? text : text + "\n";
+    }
+    return t.type === "text" ? t.value : t.text;
+  }).join("");
+}

@@ -1,6 +1,6 @@
 // Delad presentationsmodell för lässidan, mänsklig förhandsgranskning och
-// agent-API. Ingen HTML injiceras: bara säkra ankarlänkar blir React-element.
-import { parseRawAnchors, insertNamedLink } from "./rawAnchors.mjs";
+// agent-API. Ingen HTML injiceras: tillåten markup blir React-element.
+import { parseArtikelMarkup, insertArtikelKallank, artikelTokensText } from "./artikelMarkup.mjs";
 
 export function artikelKalla(artikel) {
   const k = artikel?.nyhetskalla;
@@ -13,11 +13,11 @@ export function artikelKalla(artikel) {
 export function artikelStycken(text, kalla = null) {
   // Behåll befintliga styckeindex: sparade argumentröster hör till dem.
   const paragraphs = (text || "").split("\n\n").filter(Boolean);
-  const tokensPerStycke = paragraphs.map(p => parseRawAnchors(p) || [{ type: "text", value: p }]);
+  const tokensPerStycke = paragraphs.map(parseArtikelMarkup);
   let matchIndex = -1;
   if (kalla?.namn && /^https?:\/\//i.test(kalla?.url || "")) {
     for (let i = 0; i < tokensPerStycke.length; i++) {
-      const { tokens, found } = insertNamedLink(tokensPerStycke[i], kalla.namn, kalla.url);
+      const { tokens, found } = insertArtikelKallank(tokensPerStycke[i], kalla.namn, kalla.url);
       if (found) {
         tokensPerStycke[i] = tokens;
         matchIndex = i;
@@ -31,8 +31,9 @@ export function artikelStycken(text, kalla = null) {
 export function formatVarningar(tokensPerStycke) {
   const bokstavligaTaggar = new Set();
   let osakraLankar = 0;
-  for (const tokens of tokensPerStycke) {
+  function inspect(tokens) {
     for (const token of tokens) {
+      if (token.type === "element") { inspect(token.children); continue; }
       if (token.type === "unsafe-anchor") osakraLankar++;
       const text = token.type === "text" ? token.value : token.type === "link" ? token.text : "";
       for (const match of text.matchAll(/<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi)) {
@@ -40,28 +41,16 @@ export function formatVarningar(tokensPerStycke) {
       }
     }
   }
+  for (const tokens of tokensPerStycke) inspect(tokens);
   const warnings = [];
-  if (bokstavligaTaggar.size) warnings.push("HTML-taggar som visas som vanlig text: " + [...bokstavligaTaggar].join(", ") + ". Använd blankrader för stycken och säkra HTML-länkar för referenser.");
+  if (bokstavligaTaggar.size) warnings.push("HTML-taggar som visas som vanlig text: " + [...bokstavligaTaggar].join(", ") + ". Kontrollera att taggarna stöds, saknar attribut (utom länkar) och är korrekt parade inom samma stycke.");
   if (osakraLankar) warnings.push(osakraLankar + " ogiltiga eller osäkra länkar visas som text. Använd http:// eller https://.");
   return warnings;
 }
 
-// Konservativt, valfritt formateringsförslag: bara hela fristående rader
-// omslutna av enkla p/h1–h6 utan attribut. Bevarar ord och ankarlänkar.
-// Kodexempel, okända/nästlade taggar och osäkra länkar ändras inte.
-export function enkelFormatRevision(text) {
-  if (typeof text !== "string" || /[\x60]|<\s*\/?(?:pre|code)\b/i.test(text)) return null;
-  let changed = false;
-  const lines = text.split("\n").map(line => {
-    const m = /^\s*<(p|h[1-6])>(.+)<\/\1>\s*$/i.exec(line);
-    if (!m) return line;
-    const inner = m[2];
-    const tokens = parseRawAnchors(inner) || [{type:"text",value:inner}];
-    if (tokens.some(t => t.type === "unsafe-anchor" || /<[^>]+>/.test(t.type==="text"?t.value:t.text))) return line;
-    changed = true;
-    return "\n"+inner+"\n";
-  });
-  return changed ? lines.join("\n").replace(/\n{3,}/g,"\n\n").trim() : null;
+// Tal och preview använder samma säkra markupmodell.
+export function artikelUpplasning(text) {
+  return artikelStycken(text).tokensPerStycke.map(artikelTokensText).join("\n\n");
 }
 
 export function artikelForhandsvisning(artikel) {
@@ -72,6 +61,7 @@ export function artikelForhandsvisning(artikel) {
     stycken: stycken.tokensPerStycke,
     kallank: kalla && stycken.matchIndex === -1 ? kalla : null,
     varningar: formatVarningar(stycken.tokensPerStycke),
-    formateringsforslag: enkelFormatRevision(artikel.artikel),
+    // Behåll API-fältet bakåtkompatibelt. Stödd markup behöver inte skrivas om.
+    formateringsforslag: null,
   };
 }
