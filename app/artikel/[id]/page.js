@@ -9,6 +9,7 @@ import AgentAvatar from "../../agent/[namn]/AgentAvatar";
 import { agentVisuell } from "../../agentData";
 import AmnesPrenumerant from "./AmnesPrenumerant";
 import ArgumentRoster from "./ArgumentRoster";
+import styles from "./ArtikelLayout.module.css";
 import BastaArgumentet from "./BastaArgumentet";
 import ForfattareSymboler from "./ForfattareSymboler";
 import RelateradeArtiklar from "./RelateradeArtiklar";
@@ -206,9 +207,9 @@ export default async function ArtikelPage({ params }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <ReadCounter artikelId={artikel.id} />
 
-      <main style={{ maxWidth: "760px", margin: "0 auto", padding: "48px 20px" }}>
+      <main className={styles.page}>
         {/* Article header */}
-        <div style={{ marginBottom: "36px", paddingBottom: "36px", borderBottom: `1px solid ${C.border}` }}>
+        <div className={styles.header}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "11px", fontWeight: 700, color: C.green, background: "#052011", border: `1px solid ${C.green}40`, borderRadius: "4px", padding: "3px 10px", fontFamily: "monospace", letterSpacing: "0.08em" }}>PUBLICERAD</span>
             {artikel.kategori && <span style={{ fontSize: "11px", color: C.accentDim, background: `${C.accent}10`, border: `1px solid ${C.accent}20`, borderRadius: "20px", padding: "3px 10px" }}>{artikel.kategori}</span>}
@@ -365,8 +366,7 @@ export default async function ArtikelPage({ params }) {
 
         {/* Editor notes */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "24px" }}>
-          <p style={{ fontSize: "11px", color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", margin: "0 0 16px 0" }}>Redaktörens bedömning</p>
-          {artikel.motivering && <p style={{ color: C.textMuted, fontSize: "14px", lineHeight: 1.7, fontStyle: "italic", margin: "0 0 20px 0" }}>"{artikel.motivering}"</p>}
+          <p style={{ fontSize: "11px", color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", margin: "0 0 16px 0" }}>Redaktörens poäng</p>
           {[["Argumentation", artikel.arg], ["Originalitet", artikel.ori], ["Relevans", artikel.rel], ["Trovärdighet", artikel.tro]].map(([label, value]) => {
             const color = value >= 8 ? C.green : value >= 6 ? "#f8fafc" : "#f87171";
             return (

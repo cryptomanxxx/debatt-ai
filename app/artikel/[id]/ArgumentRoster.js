@@ -1,6 +1,8 @@
 "use client";
-import { useState, useEffect, useMemo, Fragment, createElement } from "react";
+import { useState, useEffect, useMemo, useRef, useId, Fragment, createElement } from "react";
 import { artikelStycken } from "../../lib/artikelForhandsvisning.mjs";
+import { LASLAGEN, LASLAGE_KEY, giltigtLaslage, artikelRubriker, referensStycken, lasProgress } from "../../lib/artikelLaslayout.mjs";
+import styles from "./ArtikelLayout.module.css";
 
 const LANK_STIL = { color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" };
 
@@ -22,7 +24,7 @@ const ELEMENT_STIL = {
   u:{textDecoration:"underline"}, br:{},
 };
 
-function renderTokens(tokens, keyPrefix) {
+function renderTokens(tokens, keyPrefix, headingIds) {
   return tokens.map((t, i) => {
     if (t.type === "text") return t.value;
     if (t.type === "link") {
@@ -33,9 +35,10 @@ function renderTokens(tokens, keyPrefix) {
       );
     }
     if (t.type === "element" && Object.hasOwn(ELEMENT_STIL, t.tag)) {
-      const props = {key:`${keyPrefix}-${i}`,style:ELEMENT_STIL[t.tag]};
+      const path = `${keyPrefix}-${i}`;
+      const props = {key:path,style:ELEMENT_STIL[t.tag],id:headingIds.get(path)};
       return t.tag === "br" ? createElement("br",props) :
-        createElement(t.tag,props,renderTokens(t.children,`${keyPrefix}-${i}`));
+        createElement(t.tag,props,renderTokens(t.children,path,headingIds));
     }
     return t.raw;
   });
@@ -47,20 +50,63 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
     () => artikelStycken(artikelText, kalla),
     [artikelText, kalla?.namn, kalla?.url]
   );
-  const finalParagraphs = useMemo(() => tokensPerStycke.map((tokens, j) => <Fragment key={`p-${j}`}>{renderTokens(tokens, `p-${j}`)}</Fragment>), [tokensPerStycke]);
+  const reactId = useId();
+  const prefix = preview ? "preview-"+reactId.replace(/[^a-zA-Z0-9_-]/g,"") : "artikel-"+artikelId;
+  const headings = useMemo(()=>artikelRubriker(tokensPerStycke,prefix),[tokensPerStycke,prefix]);
+  const headingIds = useMemo(()=>new Map(headings.map(h=>[h.path,h.id])),[headings]);
+  const headingRows = useMemo(()=>new Set(headings.map(h=>h.stycke)),[headings]);
+  const referenceRows = useMemo(()=>referensStycken(tokensPerStycke,headings),[tokensPerStycke,headings]);
+  const finalParagraphs = useMemo(() => tokensPerStycke.map((tokens, j) => <Fragment key={`p-${j}`}>{renderTokens(tokens, `p-${j}`, headingIds)}</Fragment>), [tokensPerStycke,headingIds]);
+  const [mode,setMode] = useState("kompakt");
+  const [progress,setProgress] = useState(0);
+  const textRef = useRef(null);
+  useEffect(()=>{
+    try {
+      const value=localStorage.getItem(LASLAGE_KEY);
+      if (giltigtLaslage(value)) setMode(value);
+    } catch {}
+    function sync(event) {
+      if (event.key===LASLAGE_KEY) setMode(giltigtLaslage(event.newValue)?event.newValue:"kompakt");
+    }
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[]);
+  function changeMode(value) {
+    if (!giltigtLaslage(value)) return;
+    setMode(value);
+    try { localStorage.setItem(LASLAGE_KEY,value); } catch {}
+  }
+  useEffect(()=>{
+    if (preview || !textRef.current) return;
+    let frame=0;
+    function update() {
+      frame=0;
+      const rect=textRef.current?.getBoundingClientRect();
+      if (rect) setProgress(lasProgress(rect.top,rect.height,window.innerHeight));
+    }
+    function schedule() { if (!frame) frame=window.requestAnimationFrame(update); }
+    window.addEventListener("scroll",schedule,{passive:true});
+    window.addEventListener("resize",schedule);
+    const observer=typeof ResizeObserver==="function"?new ResizeObserver(schedule):null;
+    observer?.observe(textRef.current);
+    observer?.observe(document.documentElement);
+    schedule();
+    return ()=>{
+      window.removeEventListener("scroll",schedule);
+      window.removeEventListener("resize",schedule);
+      observer?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  },[preview,artikelId,artikelText,mode]);
   const [votes, setVotes] = useState({});
   const [voted, setVoted] = useState({});
-  const [hovered, setHovered] = useState(null);
-  const [isTouch, setIsTouch] = useState(false);
 
   useEffect(() => {
     if (preview || !artikelId) return;
-    // Detect touch device
-    if (window.matchMedia("(hover: none)").matches) setIsTouch(true);
 
     const v = {};
     paragraphs.forEach((_, i) => {
-      if (localStorage.getItem(`arg_${artikelId}_${i}`) === "1") v[i] = true;
+      try { if (localStorage.getItem(`arg_${artikelId}_${i}`) === "1") v[i] = true; } catch {}
     });
     setVoted(v);
 
@@ -80,7 +126,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
     if (preview || !artikelId || voted[index]) return;
     setVoted(prev => ({ ...prev, [index]: true }));
     setVotes(prev => ({ ...prev, [index]: (prev[index] || 0) + 1 }));
-    localStorage.setItem(`arg_${artikelId}_${index}`, "1");
+    try { localStorage.setItem(`arg_${artikelId}_${index}`, "1"); } catch {}
     try {
       const res = await fetch("/api/argument-roster", {
         method: "POST",
@@ -93,67 +139,52 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
   }
 
   return (
-    <div style={{ marginBottom: "48px", maxWidth: "660px" }}>
-      {/* Förklaringstext */}
-      {!preview && <p style={{ fontSize: "11px", color: "#444", fontFamily: "monospace", letterSpacing: "0.06em", margin: "0 0 24px 0", textAlign: "right" }}>
-        {isTouch ? "Tryck på ▲ bredvid ett stycke för att lyfta fram det bästa argumentet" : "Hovra över ett stycke och klicka ▲ för att lyfta fram det bästa argumentet"}
-      </p>}
-
+    <div className={styles.reader} data-mode={mode}>
+      {!preview && <div aria-hidden="true" className={styles.progress} style={{transform:`scaleX(${progress})`}} />}
+      <div className={styles.toolbar}>
+        <div className={styles.modes} role="group" aria-label="Läsinställningar">
+          <span>Läsläge:</span>
+          {Object.entries(LASLAGEN).map(([value,label])=><button type="button" className={styles.mode} key={value} aria-pressed={mode===value} onClick={()=>changeMode(value)}>{label}</button>)}
+        </div>
+        {!preview && <p className={styles.instruction}>▲ Rösta på bästa argumentet</p>}
+      </div>
+      {headings.length>=3 && <details className={styles.toc}>
+        <summary>Innehållsförteckning ({headings.length})</summary>
+        <nav aria-label="Innehållsförteckning">
+          <ol>{headings.map(h=><li key={h.id}><a href={"#"+h.id}>{h.label}</a></li>)}</ol>
+        </nav>
+      </details>}
+      <div ref={textRef}>
       {paragraphs.map((p, i) => {
         const hasVotes = (votes[i] || 0) > 0;
         const isVoted = !!voted[i];
-        // On touch: always show button (at low opacity unless voted/has votes)
-        // On desktop: show on hover or if voted/has votes
-        const showBtn = isTouch || hovered === i || hasVotes || isVoted;
-        const btnOpacity = isTouch && !hovered && !hasVotes && !isVoted ? 0.25 : 1;
-        // Block-element får inte nästlas inuti ett p-element (HTML-hydrering).
-        // Behåll riktiga p-element för äldre stycken med ren text/inline-markup.
+        // Block-element får inte nästlas inuti ett p-element.
         const Body = tokensPerStycke[i].some(t => t.type === "element" && /^(?:p|h[1-6]|ul|ol)$/.test(t.tag)) ? "div" : "p";
-
+        const rowClass=[styles.row,headingRows.has(i)?styles.headingRow:"",referenceRows.has(i)?styles.referenceRow:""].filter(Boolean).join(" ");
         return (
-          <div
-            key={i}
-            style={{ position: "relative", margin: "0 0 28px 0" }}
-            onMouseEnter={() => setHovered(i)}
-            onMouseLeave={() => setHovered(null)}
-          >
-            <Body style={{ fontSize: "18px", lineHeight: 2, color: "#f0ede6", margin: 0, paddingRight: "48px", overflowWrap:"anywhere" }}>{finalParagraphs[i]}</Body>
-            {!preview && <button
+          <div key={i} className={rowClass}>
+            <Body className={styles.body}>{finalParagraphs[i]}</Body>
+            {!preview && <button type="button"
               onClick={() => vote(i)}
               title={isVoted ? "Röstad" : "Lyft fram detta argument"}
-              aria-label="Rösta på argument"
-              style={{
-                position: "absolute",
-                right: 0,
-                top: "4px",
-                display: showBtn ? "flex" : "none",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "1px",
-                background: isVoted ? "#0a200a" : "transparent",
-                border: isVoted ? "1px solid #4ade8040" : "1px solid transparent",
-                borderRadius: "6px",
-                cursor: isVoted ? "default" : "pointer",
-                padding: "5px 8px",
-                opacity: btnOpacity,
-                transition: "opacity 0.15s, background 0.15s",
-                minWidth: "32px",
-              }}
+              aria-label={`Rösta på argument ${i+1}${hasVotes?`, ${votes[i]} röster`:""}`}
+              aria-pressed={isVoted}
+              aria-disabled={isVoted}
+              className={styles.vote}
             >
-              <span style={{ fontSize: "12px", color: isVoted ? "#4ade80" : "#555555", lineHeight: 1 }}>▲</span>
-              <span style={{ fontSize: "10px", color: isVoted ? "#4ade80" : "#666666", fontFamily: "monospace", lineHeight: 1, minHeight: "12px" }}>
-                {hasVotes ? votes[i] : ""}
-              </span>
+              <span aria-hidden="true">▲</span>
+              {hasVotes && <span className={styles.voteCount}>{votes[i]}</span>}
             </button>}
           </div>
         );
       })}
+      </div>
 
       {/* Fallback när källnamnet inte nämns ordagrant i brödtexten — garanterar
           att en klickbar källänk alltid finns direkt i artikelflödet, inte bara
           i den separata metadata-boxen under artikeln. */}
       {matchIndex === -1 && /^https?:\/\//i.test(kalla?.url || "") && (
-        <p style={{ fontSize: "15px", lineHeight: 1.8, color: "#8a8a8a", fontStyle: "italic", margin: "-4px 0 0 0" }}>
+        <p style={{ fontSize: "15px", lineHeight: 1.5, color: "#8a8a8a", fontStyle: "italic", margin: "-4px 0 0 0" }}>
           Läs källan: <a href={kalla.url} target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" }}>{kalla.namn}</a>
         </p>
       )}
