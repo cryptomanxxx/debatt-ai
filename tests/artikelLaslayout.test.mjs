@@ -59,3 +59,24 @@ test("Publik artikel och preview delar typografi, förhandsvisning röstar inte 
   assert.match(page,/<ArgumentRoster\s/);
   assert.match(read("app/artikel/[id]/ArtikelPresentation.js"),/<details className=\{styles\.editor\}>/);
 });
+
+
+test("Röstknappens tryckyta ingår i styckeavståndet utan att förlänga texten eller överlappa nästa knapp",()=>{
+  const css=readFileSync(new URL("../app/artikel/[id]/ArtikelLayout.module.css",import.meta.url),"utf8");
+  const row=css.match(/\.row\s*\{([^}]+)\}/)[1];
+  const vote=css.match(/\.vote\s*\{([^}]+)\}/)[1];
+  assert.match(row,/position: relative/);
+  assert.match(row,/box-sizing: border-box/);
+  assert.match(row,/margin: 0;/);
+  assert.match(row,/padding-bottom: var\(--row-gap\)/);
+  assert.match(row,/min-height: var\(--vote-target\)/);
+  assert.match(vote,/position:absolute/);
+  assert.match(vote,/top:0; right:0/);
+  assert.match(vote,/box-sizing:border-box/);
+  assert.match(vote,/height:var\(--vote-target\)/);
+  assert.match(vote,/width:var\(--vote-column\)/);
+  assert.match(css,/--vote-target: 32px/);
+  assert.match(css,/--vote-column:44px; --vote-target:44px/);
+  assert.match(css,/\.headingRow\s*\{[^}]*--row-gap: 8px/);
+  assert.match(css,/\.referenceRow\s*\{[^}]*--row-gap: 8px/);
+});
