@@ -37,6 +37,7 @@ test("Läsindikatorn gäller brödtextens synliga del och begränsas till interv
 test("Publik artikel och preview delar typografi, förhandsvisning röstar inte och progress är lokal",()=>{
   const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
   const css=read("app/artikel/[id]/ArtikelLayout.module.css");
+  assert.match(css,/\.title\s*\{[^}]*margin: 16px 0 12px;/);
   assert.match(css,/--article-size: 16px/);
   assert.match(css,/--article-width: 880px/);
   assert.match(css,/line-height: 1\.5/);
