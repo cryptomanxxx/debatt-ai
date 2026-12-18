@@ -166,7 +166,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
             <Body className={styles.body}>{finalParagraphs[i]}</Body>
             {!preview && <button type="button"
               onClick={() => vote(i)}
-              title={isVoted ? "Röstad" : "Lyft fram detta argument"}
+              title={`${isVoted ? "Röstad" : "Lyft fram detta argument"}${hasVotes ? ` · ${votes[i]} röster` : ""}`}
               aria-label={`Rösta på argument ${i+1}${hasVotes?`, ${votes[i]} röster`:""}`}
               aria-pressed={isVoted}
               aria-disabled={isVoted}
