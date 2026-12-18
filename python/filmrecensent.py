@@ -97,6 +97,7 @@ import httpx
 
 from ai_klient import hamta_artikel_fns
 from supabase_utils import _verkar_injicerad
+from agent_submit import skicka_granskad_artikel
 
 SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co"
 SB_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
@@ -1296,9 +1297,9 @@ def publicera(rubrik: str, recension: str, youtube_url: str) -> dict | None:
         print("  DEBATT_API_KEY saknas — kan inte publicera.")
         return None
     try:
-        res = httpx.post(
+        res = skicka_granskad_artikel(
             f"{DEBATT_SITE_URL}/api/agent/submit",
-            json={
+            {
                 "api_key": DEBATT_API_KEY,
                 "forfattare": AGENT_NAMN,
                 "rubrik": rubrik,

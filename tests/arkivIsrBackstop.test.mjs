@@ -12,7 +12,7 @@ test("archive uses a long ISR fallback but still revalidates on publication", ()
   assert.match(page, /export const revalidate = 86400/);
   assert.match(page, /next: \{ revalidate: 86400 \}/);
   assert.match(publish, /revalidatePath\("\/arkiv"\)/);
-  assert.match(agentPublish, /revalidatePath\("\/arkiv"\)/);
+  assert.match(agentPublish, /publiceraInlamning\(key, inl, \{ franStatus:"inkorg", artikelrad:receipt\.artikel \}\)/);
 });
 
 test("frequently changing counts do not force archive ISR regeneration", () => {

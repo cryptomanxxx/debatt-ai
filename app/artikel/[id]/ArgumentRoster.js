@@ -1,6 +1,6 @@
 "use client";
-import { useState, useEffect, useRef, useMemo, Fragment } from "react";
-import { parseRawAnchors, insertNamedLink } from "../../lib/rawAnchors.mjs";
+import { useState, useEffect, useMemo, Fragment } from "react";
+import { artikelStycken } from "../../lib/artikelForhandsvisning.mjs";
 
 const LANK_STIL = { color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" };
 
@@ -27,60 +27,20 @@ function renderTokens(tokens, keyPrefix) {
   });
 }
 
-// Delar upp brödtexten i stycken, känner igen råa mänskligt/AI-formaterade
-// citatlänkar (parseRawAnchors, se rawAnchors.mjs) i VARJE stycke, och
-// länkar därefter den FÖRSTA förekomsten av källnamnet — best-effort,
-// eftersom artikeltexten är fri LLM-genererad prosa och inte alltid nämner
-// källan ordagrant (då används fallback-raden istället).
-//
-// Källnamnet söks ENDAST i redan avgränsade text-tokens — ALDRIG inuti en
-// redan igenkänd rå ankartaggs egen synliga länktext (insertNamedLink() i
-// rawAnchors.mjs). Utan den avgränsningen kunde en källnamnsträff som råkar
-// ligga INUTI en sådan tagg (t.ex. en "Källor"-lista där citatets EGEN
-// länktext börjar med källnamnet — "Anthropic – Claude discovers ..." när
-// källan heter "Anthropic") splittra den råa taggens markup mitt itu vid
-// träffpunkten: öppningstaggen utan sin matchande </a> blir då ett
-// ofullständigt mönster som aldrig kan kännas igen och visas som rå, synlig
-// text (den rapporterade buggen på artikel 1849, ✅137).
-//
-// Matchar MEDVETET bara det fullständiga källnamnet, inte en utbruten
-// sista/första-ords-substräng (t.ex. "Nyheter" ur "SVT Nyheter", "Sverige"
-// ur "Reddit Sverige"). Många av plattformens källnamn (se nyheter.py) är
-// sammansatta av vanliga svenska/engelska ord — "Sverige", "Nyheter",
-// "Ekonomi", "Klimat", "Samhälle", "News" m.fl. — som med hög sannolikhet
-// förekommer på helt orelaterade ställen i en debattartikel. Att länka en
-// sådan förekomst hade gett en felaktig källattribution (Codex-fynd,
-// PR #1382-granskning). Det fullständiga namnet är i praktiken alltid
-// distinkt nog för en säker matchning.
-function byggParagrafer(paragraphs, kalla) {
-  const tokensPerStycke = paragraphs.map((p) => parseRawAnchors(p) || [{ type: "text", value: p }]);
-  let matchIndex = -1;
-  if (kalla?.url && kalla?.namn) {
-    for (let i = 0; i < tokensPerStycke.length; i++) {
-      const { tokens, found } = insertNamedLink(tokensPerStycke[i], kalla.namn, kalla.url);
-      if (found) {
-        tokensPerStycke[i] = tokens;
-        matchIndex = i;
-        break;
-      }
-    }
-  }
-  const noder = tokensPerStycke.map((tokens, j) => <Fragment key={`p-${j}`}>{renderTokens(tokens, `p-${j}`)}</Fragment>);
-  return { noder, matchIndex };
-}
-
-export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
-  const paragraphs = (artikelText || "").split("\n\n").filter(Boolean);
-  const { noder: finalParagraphs, matchIndex } = useMemo(
-    () => byggParagrafer(paragraphs, kalla),
+// Samma tokens och layout används i publicerade artiklar och i förhandsgranskningen.
+export default function ArgumentRoster({ artikelId, artikelText, kalla, preview = false }) {
+  const { paragraphs, tokensPerStycke, matchIndex } = useMemo(
+    () => artikelStycken(artikelText, kalla),
     [artikelText, kalla?.namn, kalla?.url]
   );
+  const finalParagraphs = useMemo(() => tokensPerStycke.map((tokens, j) => <Fragment key={`p-${j}`}>{renderTokens(tokens, `p-${j}`)}</Fragment>), [tokensPerStycke]);
   const [votes, setVotes] = useState({});
   const [voted, setVoted] = useState({});
   const [hovered, setHovered] = useState(null);
   const [isTouch, setIsTouch] = useState(false);
 
   useEffect(() => {
+    if (preview || !artikelId) return;
     // Detect touch device
     if (window.matchMedia("(hover: none)").matches) setIsTouch(true);
 
@@ -100,10 +60,10 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
         setVotes(m);
       })
       .catch(() => {});
-  }, [artikelId]);
+  }, [artikelId, preview]);
 
   async function vote(index) {
-    if (voted[index]) return;
+    if (preview || !artikelId || voted[index]) return;
     setVoted(prev => ({ ...prev, [index]: true }));
     setVotes(prev => ({ ...prev, [index]: (prev[index] || 0) + 1 }));
     localStorage.setItem(`arg_${artikelId}_${index}`, "1");
@@ -121,9 +81,9 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
   return (
     <div style={{ marginBottom: "48px", maxWidth: "660px" }}>
       {/* Förklaringstext */}
-      <p style={{ fontSize: "11px", color: "#444", fontFamily: "monospace", letterSpacing: "0.06em", margin: "0 0 24px 0", textAlign: "right" }}>
+      {!preview && <p style={{ fontSize: "11px", color: "#444", fontFamily: "monospace", letterSpacing: "0.06em", margin: "0 0 24px 0", textAlign: "right" }}>
         {isTouch ? "Tryck på ▲ bredvid ett stycke för att lyfta fram det bästa argumentet" : "Hovra över ett stycke och klicka ▲ för att lyfta fram det bästa argumentet"}
-      </p>
+      </p>}
 
       {paragraphs.map((p, i) => {
         const hasVotes = (votes[i] || 0) > 0;
@@ -141,7 +101,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
             onMouseLeave={() => setHovered(null)}
           >
             <p style={{ fontSize: "18px", lineHeight: 2, color: "#f0ede6", margin: 0, paddingRight: "48px" }}>{finalParagraphs[i]}</p>
-            <button
+            {!preview && <button
               onClick={() => vote(i)}
               title={isVoted ? "Röstad" : "Lyft fram detta argument"}
               aria-label="Rösta på argument"
@@ -167,7 +127,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
               <span style={{ fontSize: "10px", color: isVoted ? "#4ade80" : "#666666", fontFamily: "monospace", lineHeight: 1, minHeight: "12px" }}>
                 {hasVotes ? votes[i] : ""}
               </span>
-            </button>
+            </button>}
           </div>
         );
       })}
@@ -175,7 +135,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla }) {
       {/* Fallback när källnamnet inte nämns ordagrant i brödtexten — garanterar
           att en klickbar källänk alltid finns direkt i artikelflödet, inte bara
           i den separata metadata-boxen under artikeln. */}
-      {matchIndex === -1 && kalla?.url && (
+      {matchIndex === -1 && /^https?:\/\//i.test(kalla?.url || "") && (
         <p style={{ fontSize: "15px", lineHeight: 1.8, color: "#8a8a8a", fontStyle: "italic", margin: "-4px 0 0 0" }}>
           Läs källan: <a href={kalla.url} target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" }}>{kalla.namn}</a>
         </p>

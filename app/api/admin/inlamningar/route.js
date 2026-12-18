@@ -44,10 +44,12 @@ export async function POST(req) {
         if (!harId) return Response.json({ error: "Ogiltigt id" }, { status: 400 });
         const inl = await hamtaInlamning(key, id);
         if (!inl) return Response.json({ error: "Inlämningen finns inte" }, { status: 404 });
+        if (inl.status === "publicerad") return Response.json({ error: "Inlämningen är redan publicerad." }, { status: 409 });
         if (await rubrikFinns(key, inl.rubrik)) {
           return Response.json({ error: "Artikeln finns redan publicerad i arkivet." }, { status: 409 });
         }
-        const utfall = await publiceraInlamning(key, inl);
+        const utfall = await publiceraInlamning(key, inl, { franStatus: inl.status });
+        if (utfall.konflikt) return Response.json({ error: "Inlämningen är redan hanterad." }, { status: 409 });
         return Response.json({ ok: true, artikel_id: utfall.artikelId });
       }
       default:

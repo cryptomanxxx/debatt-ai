@@ -304,17 +304,24 @@ async function publiceraArtikel(rubrik, artikel) {
     return null;
   }
   try {
-    const { status, data } = await httpJson(`${DEBATT_SITE_URL}/api/agent/submit`, {
+    const url = `${DEBATT_SITE_URL}/api/agent/submit`;
+    const request = body => httpJson(url, {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        api_key:    DEBATT_API_KEY,
-        forfattare: "Civilisationshistorikern",
-        rubrik,
-        artikel,
-        kategori:   "Samhälle",
-      }),
+      body: JSON.stringify(body),
     });
+    const auth = {api_key: DEBATT_API_KEY, forfattare:"Civilisationshistorikern"};
+    let {status,data} = await request({...auth,rubrik,artikel,kategori:"Samhälle",mode:"preview"});
+    if (status===200 && !data.publicerad && data.godkannande) {
+      for (const warning of data.preview?.varningar || []) console.log(`Förhandsgranskning: ${warning}`);
+      const proposed = data.preview?.formateringsforslag;
+      if (typeof proposed === "string" && proposed) {
+        ({status,data} = await request({...auth,rubrik,artikel:proposed,kategori:"Samhälle",mode:"preview",ersatter:data.godkannande}));
+      }
+      if (status===200 && !data.publicerad && data.godkannande) {
+        ({status,data} = await request({...auth,mode:"confirm",godkannande:data.godkannande}));
+      }
+    }
     if (status === 200 && data.publicerad) {
       console.log(`✓ Publicerad: artikel #${data.artikel_id} — ${DEBATT_SITE_URL}${data.artikel_url}`);
       return data.artikel_id;
