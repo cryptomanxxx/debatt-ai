@@ -1,18 +1,27 @@
 "use client";
-import { useState, useEffect, useMemo, Fragment } from "react";
+import { useState, useEffect, useMemo, Fragment, createElement } from "react";
 import { artikelStycken } from "../../lib/artikelForhandsvisning.mjs";
 
 const LANK_STIL = { color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" };
 
-// Bygger React-noder av en tokenlista (från parseRawAnchors, eventuellt
-// utökad med en enstaka namngiven källänk via insertNamedLink) — parsar
-// ALDRIG texten som HTML (ingen dangerouslySetInnerHTML, texten skickas
-// aldrig till DOM:en som markup). Varje "link"-token bygger ett eget,
-// riktigt React-element av bara de extraherade href/text-värdena — alla
-// andra attribut i ett matchat ankarmönster (t.ex. ett insmugglat
-// onclick=...) kastas bort helt. En "unsafe-anchor"-token (osäkert eller
-// saknat URL-schema, se rawAnchors.mjs) lämnas kvar som exakt sin
-// ursprungliga text, overksam.
+// Bara uttryckligen tillåtna React-element och validerade HTTP(S)-länkar.
+// Varken användarens attribut eller råa HTML-strängar skickas till DOM:en.
+const ELEMENT_STIL = {
+  p:{margin:"0 0 0.75em"},
+  h1:{fontSize:"1.5em",lineHeight:1.3,margin:"0 0 0.5em"},
+  h2:{fontSize:"1.4em",lineHeight:1.3,margin:"0 0 0.5em"},
+  h3:{fontSize:"1.25em",lineHeight:1.4,margin:"0 0 0.5em"},
+  h4:{fontSize:"1.15em",lineHeight:1.4,margin:"0 0 0.4em"},
+  h5:{fontSize:"1.05em",lineHeight:1.5,margin:"0 0 0.4em"},
+  h6:{fontSize:"1em",lineHeight:1.5,margin:"0 0 0.4em"},
+  ul:{listStyleType:"disc",paddingLeft:"1.5em",margin:"0 0 0.75em"},
+  ol:{listStyleType:"decimal",paddingLeft:"1.5em",margin:"0 0 0.75em"},
+  li:{margin:"0.2em 0"},
+  strong:{fontWeight:"bold"}, b:{fontWeight:"bold"},
+  em:{fontStyle:"italic"}, i:{fontStyle:"italic"},
+  u:{textDecoration:"underline"}, br:{},
+};
+
 function renderTokens(tokens, keyPrefix) {
   return tokens.map((t, i) => {
     if (t.type === "text") return t.value;
@@ -22,6 +31,11 @@ function renderTokens(tokens, keyPrefix) {
           {t.text}
         </a>
       );
+    }
+    if (t.type === "element" && Object.hasOwn(ELEMENT_STIL, t.tag)) {
+      const props = {key:`${keyPrefix}-${i}`,style:ELEMENT_STIL[t.tag]};
+      return t.tag === "br" ? createElement("br",props) :
+        createElement(t.tag,props,renderTokens(t.children,`${keyPrefix}-${i}`));
     }
     return t.raw;
   });
@@ -92,6 +106,9 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
         // On desktop: show on hover or if voted/has votes
         const showBtn = isTouch || hovered === i || hasVotes || isVoted;
         const btnOpacity = isTouch && !hovered && !hasVotes && !isVoted ? 0.25 : 1;
+        // Block-element får inte nästlas inuti ett p-element (HTML-hydrering).
+        // Behåll riktiga p-element för äldre stycken med ren text/inline-markup.
+        const Body = tokensPerStycke[i].some(t => t.type === "element" && /^(?:p|h[1-6]|ul|ol)$/.test(t.tag)) ? "div" : "p";
 
         return (
           <div
@@ -100,7 +117,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
           >
-            <p style={{ fontSize: "18px", lineHeight: 2, color: "#f0ede6", margin: 0, paddingRight: "48px" }}>{finalParagraphs[i]}</p>
+            <Body style={{ fontSize: "18px", lineHeight: 2, color: "#f0ede6", margin: 0, paddingRight: "48px", overflowWrap:"anywhere" }}>{finalParagraphs[i]}</Body>
             {!preview && <button
               onClick={() => vote(i)}
               title={isVoted ? "Röstad" : "Lyft fram detta argument"}

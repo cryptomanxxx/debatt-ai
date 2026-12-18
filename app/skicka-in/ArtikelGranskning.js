@@ -2,7 +2,7 @@
 import { useState } from "react";
 import ArgumentRoster from "../artikel/[id]/ArgumentRoster";
 import { ArtikelRubrik, ArtikelMotivering, ArtikelMedia } from "../artikel/[id]/ArtikelPresentation";
-import { artikelForhandsvisning, artikelKalla, enkelFormatRevision } from "../lib/artikelForhandsvisning.mjs";
+import { artikelForhandsvisning, artikelKalla } from "../lib/artikelForhandsvisning.mjs";
 
 const C = { text:"#f0ede6", muted:"#888880", border:"#333", accent:"#e879f9", green:"#4ade80", red:"#f87171" };
 const button = { background:"transparent", border:`1px solid ${C.border}`, color:C.text, padding:"12px 18px", borderRadius:"4px", fontFamily:"Georgia, serif", fontSize:"14px", cursor:"pointer" };
@@ -48,7 +48,6 @@ export default function ArtikelGranskning({ draft, result, approved, saving, onP
   const canReview = revision && revision.rubrik.trim() && revision.rubrik.trim().length<=300 &&
     revision.forfattare.trim() && revision.forfattare.trim().length<=100 &&
     revision.artikel.trim().length<=12000 && wordCount>=min;
-  const formatting = editing ? enkelFormatRevision(revision.artikel) : null;
   const changed = revision && ["rubrik","forfattare","artikel"].some(k=>revision[k]!==draft[k]);
   async function review() {
     setReviewing(true); setError("");
@@ -72,7 +71,7 @@ export default function ArtikelGranskning({ draft, result, approved, saving, onP
         <label style={{fontSize:"13px",color:C.muted}}>Rubrik<input style={field} disabled={reviewing} value={revision.rubrik} maxLength={300} onChange={e=>setRevision(v=>({...v,rubrik:e.target.value}))}/></label>
         <label style={{fontSize:"13px",color:C.muted}}>Författare<input style={field} disabled={reviewing} value={revision.forfattare} maxLength={100} onChange={e=>setRevision(v=>({...v,forfattare:e.target.value}))}/></label>
         <label style={{fontSize:"13px",color:C.muted}}>Artikeltext<textarea style={{...field,resize:"vertical"}} disabled={reviewing} rows={16} maxLength={12000} value={revision.artikel} onChange={e=>setRevision(v=>({...v,artikel:e.target.value}))}/></label>
-        {formatting && <button type="button" disabled={reviewing} style={button} onClick={()=>setRevision(v=>({...v,artikel:formatting}))}>Rätta enkla HTML-stycken och rubriker</button>}
+        <p style={{fontSize:"12px",color:C.muted,lineHeight:1.5,margin:0}}>Stödd HTML: stycken, rubriker, listor, fet/kursiv/understruken text, radbrytningar och HTTP(S)-länkar. Använd inga attribut utom i länkar och håll matchande taggar i samma stycke (utan blankrad mellan dem).</p>
         <p style={{fontSize:"12px",color:wordCount>=min?C.green:C.red,margin:0}}>{wordCount} ord · minst {min} · {(revision.artikel||"").length}/12 000 tecken</p>
         <div style={{display:"flex",gap:"10px",flexWrap:"wrap"}}>
           <button style={{...button,color:C.green,borderColor:C.green}} disabled={!canReview||!changed||reviewing} onClick={review}>{reviewing?"Redaktören läser…":"Skicka ändringarna till AI-redaktören"}</button>
