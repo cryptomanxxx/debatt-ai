@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Legend, ResponsiveContainer } from "recharts";
 import { BUILD_ID } from "../buildId";
+import { KommentarModerering, ArtikelModereringStatistik } from "./Moderering";
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -75,22 +76,6 @@ async function deleteArtikelById(id) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pw: getStoredPw(), id }),
-  });
-  if (!res.ok) throw new Error(await res.text());
-}
-
-async function fetchKommentarer() {
-  const res = await fetch(`${SB_URL}/rest/v1/kommentarer?select=*&order=skapad.desc`, {
-    headers: sbHeaders(),
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
-}
-
-async function deleteKommentar(id) {
-  const res = await fetch(`${SB_URL}/rest/v1/kommentarer?id=eq.${id}`, {
-    method: "DELETE",
-    headers: sbHeaders(),
   });
   if (!res.ok) throw new Error(await res.text());
 }
@@ -2831,9 +2816,7 @@ export default function AdminClient() {
   const [editingId, setEditingId]     = useState(null);
   const [editData, setEditData]       = useState({});
 
-  // Kommentarer state
-  const [kommentarer, setKommentarer] = useState([]);
-  const [loadingKomm, setLoadingKomm] = useState(false);
+  const [moderationRefresh, setModerationRefresh] = useState(0);
 
   const [actionLoading, setActionLoading] = useState(null);
   const [error, setError]               = useState("");
@@ -2898,31 +2881,6 @@ export default function AdminClient() {
     setLoadingMoreArt(false);
   }, [artOffset]);
 
-  const loadKommentarer = useCallback(async (silent = false) => {
-    if (!silent) setLoadingKomm(true);
-    try {
-      const data = await fetchKommentarer();
-      setKommentarer(prev => {
-        const prevKey = prev.map(c => c.id).join(",");
-        const newKey  = data.map(c => c.id).join(",");
-        return prevKey === newKey ? prev : data;
-      });
-    } catch (e) {
-      if (!silent) setError("Kunde inte hämta kommentarer: " + e.message);
-    }
-    if (!silent) setLoadingKomm(false);
-  }, []);
-
-  async function handleDeleteKommentar(id, namn) {
-    if (!confirm(`Ta bort kommentar av ${namn}?`)) return;
-    setActionLoading(id);
-    try {
-      await deleteKommentar(id);
-      setKommentarer(prev => prev.filter(c => c.id !== id));
-    } catch (e) { setError("Fel vid borttagning: " + e.message); }
-    setActionLoading(null);
-  }
-
   async function loadSubCount() {
     try {
       const res = await fetch("/api/admin/prenumeranter", {
@@ -2955,15 +2913,13 @@ export default function AdminClient() {
     const iv = setInterval(() => {
       if (mainTab === "inlamningar") loadInlamningar(true);
       else if (mainTab === "artiklar" && editingId === null) loadArtiklar(true);
-      else if (mainTab === "kommentarer") loadKommentarer(true);
     }, 30000);
     return () => clearInterval(iv);
-  }, [authed, mainTab, editingId, loadInlamningar, loadArtiklar, loadKommentarer]);
+  }, [authed, mainTab, editingId, loadInlamningar, loadArtiklar]);
 
   useEffect(() => {
     if (!authed) return;
     if (mainTab === "artiklar"    && artiklar.length    === 0) loadArtiklar();
-    if (mainTab === "kommentarer" && kommentarer.length === 0) loadKommentarer();
   }, [mainTab, authed]);
 
   async function handlePublish(row) {
@@ -2999,7 +2955,8 @@ export default function AdminClient() {
     setActionLoading(id);
     try {
       await deleteArtikelById(id);
-      setArtiklar(prev => prev.filter(a => a.id !== id));
+      await loadArtiklar();
+      setModerationRefresh(v => v + 1);
     } catch (e) { setError("Fel vid borttagning: " + e.message); }
     setActionLoading(null);
   }
@@ -3066,7 +3023,12 @@ export default function AdminClient() {
         </div>
         <div style={{ display:"flex", gap:"8px" }}>
           <a href="/" style={{ fontSize:"13px", color:C.textMuted, textDecoration:"none", padding:"6px 14px", border:`1px solid ${C.border}`, borderRadius:"4px" }}>← Sajten</a>
-          <button onClick={() => mainTab === "inlamningar" ? loadInlamningar() : loadArtiklar()} style={{ fontSize:"13px", color:C.accent, background:"transparent", border:`1px solid ${C.accentDim}`, borderRadius:"4px", padding:"6px 14px", cursor:"pointer", fontFamily:"Georgia, serif" }}>↻ Uppdatera</button>
+          <button onClick={() => {
+            if (mainTab === "inlamningar") loadInlamningar();
+            else if (mainTab === "artiklar") { loadArtiklar(); setModerationRefresh(v=>v+1); }
+            else if (mainTab === "kommentarer") setModerationRefresh(v=>v+1);
+            else loadArtiklar();
+          }} style={{ fontSize:"13px", color:C.accent, background:"transparent", border:`1px solid ${C.accentDim}`, borderRadius:"4px", padding:"6px 14px", cursor:"pointer", fontFamily:"Georgia, serif" }}>↻ Uppdatera</button>
         </div>
       </header>
 
@@ -3078,7 +3040,7 @@ export default function AdminClient() {
           {[
             ["inlamningar","Inlämningar"],
             ["artiklar","Publicerade artiklar"],
-            ["kommentarer", `Kommentarer${kommentarer.length > 0 ? ` (${kommentarer.length})` : ""}`],
+            ["kommentarer", "Kommentarer"],
             ["nyhetsbrev","Nyhetsbrev" + (subCount !== null ? ` (${subCount})` : "")],
             ["matning","Mätning"],
             ["backtest","Backtest"],
@@ -3194,6 +3156,7 @@ export default function AdminClient() {
         {/* ── PUBLICERADE ARTIKLAR ── */}
         {mainTab === "artiklar" && (
           <>
+            <ArtikelModereringStatistik refresh={moderationRefresh} total={artTotal} />
             <div style={{ display:"flex", gap:"12px", alignItems:"center", marginBottom:"16px", flexWrap:"wrap" }}>
               <p style={{ color:C.textMuted, fontSize:"14px", margin:0 }}>Visar {artiklar.length} av {artTotal} publicerade artiklar.</p>
             </div>
@@ -3290,38 +3253,7 @@ export default function AdminClient() {
         )}
 
         {/* ── KOMMENTARER ── */}
-        {mainTab === "kommentarer" && (
-          <>
-            <p style={{ color:C.textMuted, fontSize:"14px", margin:"0 0 24px 0" }}>{kommentarer.length} kommentarer.</p>
-            {loadingKomm ? <p style={{ color:C.textMuted }}>Laddar…</p>
-              : kommentarer.length === 0 ? <p style={{ color:C.textMuted }}>Inga kommentarer ännu.</p>
-              : kommentarer.map(c => (
-              <div key={c.id} style={{ borderTop:`1px solid ${C.border}`, paddingTop:"20px", marginBottom:"20px" }}>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:"12px", flexWrap:"wrap", marginBottom:"10px" }}>
-                  <div>
-                    <div style={{ display:"flex", alignItems:"center", gap:"10px", marginBottom:"6px", flexWrap:"wrap" }}>
-                      <span style={{ fontSize:"14px", color:C.accent, fontWeight:600 }}>{c.namn}</span>
-                      <span style={{ fontSize:"12px", color:C.textMuted }}>
-                        {c.skapad ? new Date(c.skapad).toLocaleDateString("sv-SE", {year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : ""}
-                      </span>
-                      <a href={`/artikel/${c.artikel_id}`} target="_blank" rel="noreferrer" style={{ fontSize:"12px", color:C.accentDim, textDecoration:"none", border:`1px solid ${C.border}`, borderRadius:"4px", padding:"2px 8px" }}>
-                        Artikel #{c.artikel_id} ↗
-                      </a>
-                    </div>
-                    <p style={{ fontSize:"14px", color:C.text, lineHeight:1.7, margin:0 }}>{c.text}</p>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteKommentar(c.id, c.namn)}
-                    disabled={actionLoading === c.id}
-                    style={{ background:"transparent", color:C.red, border:`1px solid ${C.red}30`, borderRadius:"4px", padding:"8px 14px", fontSize:"13px", cursor:"pointer", fontFamily:"Georgia, serif", flexShrink:0 }}
-                  >
-                    {actionLoading === c.id ? "…" : "🗑 Ta bort"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </>
-        )}
+        {mainTab === "kommentarer" && <KommentarModerering refresh={moderationRefresh} />}
 
         {/* ── MÄTNING ── */}
         {mainTab === "matning" && <MatningTab />}

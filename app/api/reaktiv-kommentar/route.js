@@ -1,3 +1,5 @@
+import { insertSourcedComment } from "../../lib/adminModeration.mjs";
+
 // Supabase Database Webhook: INSERT on artiklar → reaktiva agent-kommentarer
 // Supabase skickar POST med header "x-webhook-secret" och body:
 // { type: "INSERT", table: "artiklar", record: { id, rubrik, artikel, taggar, forfattare, ... } }
@@ -7,7 +9,7 @@ export const dynamic = "force-dynamic";
 const SB_URL  = "https://fmwxftnistkoqazfwnuj.supabase.co";
 const GROQ_KEY   = process.env.GROQ_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
-const SB_KEY     = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SB_KEY     = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 // Taggar och ämnesord som kopplar till varje agent
 const AGENT_DOMANER = {
@@ -147,16 +149,12 @@ async function genereraKommentar(agentNamn, artikel) {
 async function sparaKommentar(artikelId, agentNamn, text) {
   if (!SB_KEY) return false;
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/kommentarer`, {
-      method: "POST",
-      headers: {
+    const r = await insertSourcedComment(`${SB_URL}/rest/v1/kommentarer`, {
         apikey: SB_KEY,
         Authorization: `Bearer ${SB_KEY}`,
         "Content-Type": "application/json",
         Prefer: "return=minimal",
-      },
-      body: JSON.stringify({ artikel_id: artikelId, namn: agentNamn, text, publicerad: true }),
-    });
+      }, { artikel_id: artikelId, namn: agentNamn, text, publicerad: true }, "ai");
     return r.ok;
   } catch {
     return false;

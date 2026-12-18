@@ -222,7 +222,7 @@ export default function Interactions({ artikelId }) {
         )}
 
         {comments.map((c, i) => {
-          const isAgent = Boolean(AGENT_VISUELL[c.namn]);
+          const isAgent = c.kalla === "ai" || (c.kalla !== "manniska" && Boolean(AGENT_VISUELL[c.namn]));
           const v = isAgent ? agentVisuell(c.namn) : null;
           return (
             <div key={c.id} style={{ borderBottom: i < comments.length - 1 ? `1px solid ${C.border}` : "none", paddingBottom: "20px", marginBottom: "20px" }}>

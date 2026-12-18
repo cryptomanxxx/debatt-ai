@@ -1,3 +1,5 @@
+import { insertSourcedComment } from "../../lib/adminModeration.mjs";
+
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 
 export async function POST(request) {
@@ -30,21 +32,18 @@ export async function POST(request) {
   }
 
   // Skriv till Supabase med service-role key (server-side)
-  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const res = await fetch(`${SB_URL}/rest/v1/kommentarer`, {
-    method: "POST",
-    headers: {
+  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!sbKey) return Response.json({ fel: "Kommentarsfunktionen är tillfälligt otillgänglig" }, { status: 503 });
+  const res = await insertSourcedComment(`${SB_URL}/rest/v1/kommentarer`, {
       "apikey": sbKey,
       "Authorization": `Bearer ${sbKey}`,
       "Content-Type": "application/json",
       "Prefer": "return=representation",
-    },
-    body: JSON.stringify({
+    }, {
       artikel_id,
       namn: (namn || "").trim() || "Anonym",
       text: text.trim(),
-    }),
-  });
+    }, "manniska");
 
   if (!res.ok) {
     return Response.json({ fel: "Kunde inte spara kommentaren" }, { status: 500 });

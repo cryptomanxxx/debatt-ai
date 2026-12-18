@@ -8,9 +8,10 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false }, { status: 400 }); }
 
-  const { pw, id } = body || {};
+  const { pw } = body || {};
+  const id = Number(body?.id);
   if (!pw || pw !== SECRET) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  if (!id) return NextResponse.json({ ok: false, error: "id krävs" }, { status: 400 });
+  if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ ok: false, error: "Ogiltigt id" }, { status: 400 });
 
   // Ingen anon-nyckel-fallback: artiklar kräver service role för DELETE
   // (RLS-härdning). Om anon-nyckeln hade fått köra vidare hade PostgREST
@@ -26,25 +27,13 @@ export async function POST(req) {
     Authorization: `Bearer ${key}`,
   };
 
-  // parent_id måste läsas innan DELETE, annars går informationen förlorad
-  // och den cachade debattråden på parent-sidan kan inte invalidieras.
-  const metaRes = await fetch(
-    `${SB_URL}/rest/v1/artiklar?id=eq.${id}&select=parent_id&limit=1`,
-    { headers, cache: "no-store" }
-  );
-  if (!metaRes.ok) {
-    const err = await metaRes.text();
-    return NextResponse.json({ ok: false, error: err }, { status: metaRes.status });
-  }
-  const metaRows = await metaRes.json();
-  const parentId = metaRows?.[0]?.parent_id ?? null;
-
-  const res = await fetch(`${SB_URL}/rest/v1/artiklar?id=eq.${id}`, {
+  // Returnera den faktiskt raderade raden, inklusive parent_id för cacheinvalidering.
+  const res = await fetch(`${SB_URL}/rest/v1/artiklar?id=eq.${id}&select=id,parent_id`, {
     method: "DELETE",
     headers: {
       ...headers,
       "Content-Type": "application/json",
-      Prefer: "return=minimal",
+      Prefer: "return=representation",
     },
   });
 
@@ -52,6 +41,10 @@ export async function POST(req) {
     const err = await res.text();
     return NextResponse.json({ ok: false, error: err }, { status: res.status });
   }
+
+  const deleted = await res.json();
+  if (!deleted?.length) return NextResponse.json({ ok: false, error: "Artikeln finns inte längre" }, { status: 404 });
+  const parentId = deleted[0].parent_id;
 
   try {
     revalidatePath("/");
