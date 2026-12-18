@@ -18,7 +18,7 @@
   font-family: Georgia, serif;
   overflow-wrap: anywhere;
 }
-.title { font-size: clamp(24px, 3vw, 30px); line-height: 1.24; font-weight: 400; margin: 0 0 12px; }
+.title { font-size: clamp(24px, 3vw, 30px); line-height: 1.24; font-weight: 400; margin: 16px 0 12px; }
 .editor { margin-top: 14px; padding: 8px 12px; background: #101010; border: 1px solid #333; border-radius: 5px; font-size: 14px; line-height: 1.5; color: #e0ddd7; }
 .editor summary, .toc summary { cursor: pointer; min-height: 24px; }
 .editor p { margin: 8px 0 2px; color: #d6d3ce; }
