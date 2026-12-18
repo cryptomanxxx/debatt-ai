@@ -1,4 +1,5 @@
 "use client";
+import ArtikelGranskning from "./skicka-in/ArtikelGranskning";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import AgentAvatar from "./agent/[namn]/AgentAvatar";
 import { agentVisuell } from "./agentData";
@@ -465,6 +466,7 @@ export default function DebattClient({ initialArticleCount = null }) {
   const [visitors, setVisitors] = useState(null);
   const [inlamningId, setInlamningId] = useState(null);
   const [publiceringsToken, setPubliceringsToken] = useState(null);
+  const [draft, setDraft] = useState(null);
   const [heroArtikel, setHeroArtikel] = useState([]);
   // null = okänt (före hydration), false = visa intro, true = användaren har stängt den
   const [introDold, setIntroDold] = useState(null);
@@ -675,6 +677,10 @@ export default function DebattClient({ initialArticleCount = null }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.resultat) throw new Error(data.error || "");
       setResult(data.resultat);
+      setDraft(data.preview?.artikel || null);
+      setTitle(data.preview?.artikel?.rubrik ?? title);
+      setAuthor(data.preview?.artikel?.forfattare ?? author);
+      setText(data.preview?.artikel?.artikel ?? text);
       setInlamningId(data.inlamning_id);
       setPubliceringsToken(data.token);
       setView("result");
@@ -685,7 +691,24 @@ export default function DebattClient({ initialArticleCount = null }) {
     }
   }
 
-  async function publish() {
+  async function revise(fields) {
+    const res = await fetch("/api/skicka-in", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({...fields, revision:{inlamning_id:inlamningId,token:publiceringsToken,rubrik_forslag:result.rubrik||null}}),
+    });
+    const data = await res.json().catch(()=>({}));
+    if (!res.ok || !data.resultat || !data.preview?.artikel) throw new Error(data.error || "Ny bedömning misslyckades.");
+    setResult(data.resultat);
+    setDraft(data.preview.artikel);
+    setTitle(data.preview.artikel.rubrik);
+    setAuthor(data.preview.artikel.forfattare);
+    setText(data.preview.artikel.artikel);
+    setInlamningId(data.inlamning_id);
+    setPubliceringsToken(data.token);
+    setError(null);
+  }
+
+  async function publish(useSuggestion) {
     setSaving(true); setError(null);
     try {
       const res = await fetch("/api/skicka-in/publicera", {
@@ -696,7 +719,7 @@ export default function DebattClient({ initialArticleCount = null }) {
           token: publiceringsToken,
           rubrik_forslag: result.rubrik || null,
           // Rubrikförslaget används bara om besökaren valt det ("Använd rubriken").
-          anvand_forslag: !!result.rubrik && title === result.rubrik,
+          anvand_forslag: useSuggestion === true,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -705,8 +728,8 @@ export default function DebattClient({ initialArticleCount = null }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rubrik: title,
-          forfattare: author,
+          rubrik: useSuggestion && result.rubrik ? result.rubrik : draft.rubrik,
+          forfattare: draft.forfattare,
           motivering: result.motivering,
           arg: result.arg, ori: result.ori, rel: result.rel, tro: result.tro,
         }),
@@ -719,7 +742,7 @@ export default function DebattClient({ initialArticleCount = null }) {
   }
 
   function reset() {
-    setView("submit"); setResult(null); setError(null); setSelected(null);
+    setView("submit"); setResult(null); setDraft(null); setError(null); setSelected(null);
     setTitle(""); setAuthor(""); setText("");
     window.history.pushState(null, "", "/");
     setInlamningId(null);
@@ -1687,22 +1710,7 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
-            {result.rubrik && result.rubrik !== "null" && (
-              <div style={{ background:`${C.accent}08`, border:`1px solid ${C.accent}20`, borderRadius:"8px", padding:"20px", marginBottom:"28px" }}>
-                <p style={{ fontSize:"11px", color:C.accentDim, letterSpacing:"0.1em", textTransform:"uppercase", margin:"0 0 10px 0" }}>Rubrikförslag</p>
-                <p style={{ color:C.accent, fontSize:"18px", fontStyle:"italic", margin:"0 0 12px 0" }}>" {result.rubrik}"</p>
-                <button onClick={()=>setTitle(result.rubrik)} style={{ background:`${C.accent}20`, border:`1px solid ${C.accent}40`, color:C.accent, borderRadius:"4px", padding:"8px 16px", fontSize:"13px", cursor:"pointer", fontFamily:"Georgia, serif" }}>
-                  Använd detta rubrikförslag →
-                </button>
-              </div>
-            )}
-
-            <div style={{ display:"flex", alignItems:"center", gap:"16px", flexWrap:"wrap" }}>
-              <button onClick={ok&&!saving?publish:undefined} disabled={!ok||saving} style={{ background:ok?(saving?`${C.green}60`:C.green):"#1a1a1a", color:ok?"#050f08":"#444", border:`2px solid ${ok?C.green:"#2a2a2a"}`, borderRadius:"4px", padding:"15px 32px", fontSize:"14px", fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", cursor:ok&&!saving?"pointer":"not-allowed", fontFamily:"Georgia, serif", transition:"all 0.3s", boxShadow:ok?`0 0 24px ${C.green}35`:"none" }}>
-                {saving?"Publicerar…":ok?"✓ Publicera →":`Publicering låst – kräver ${MIN_SCORE}+ på alla`}
-              </button>
-              {!ok && <button onClick={reset} style={{ background:"none", border:`1px solid ${C.accentDim}`, color:C.accentDim, borderRadius:"4px", padding:"14px 22px", fontSize:"14px", cursor:"pointer", fontFamily:"Georgia, serif" }}>Revidera och skicka in igen →</button>}
-            </div>
+            <ArtikelGranskning key={inlamningId} draft={draft} result={result} approved={ok} saving={saving} onPublish={publish} onRevise={revise} />
             {error && <p style={{ color:C.red, fontSize:"14px", marginTop:"14px" }}>{error}</p>}
           </div>
         )}

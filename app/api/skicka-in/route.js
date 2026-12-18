@@ -2,9 +2,10 @@ import { checkRateLimit } from "../../lib/kanalRateLimit";
 import { getDynamicChain, callWithFallback } from "../../lib/aiRouter";
 import {
   valideraInlamning, byggBedomningsMeddelanden, tolkaBedomning,
-  publiceringsToken, KATEGORI_FOR_TYP,
+  publiceringsToken, publiceringsTokenMatchar, artikelradFranInlamning, KATEGORI_FOR_TYP,
 } from "../../lib/inlamning.mjs";
-import { sparaInlamning, serviceKey } from "../../lib/inlamningDb";
+import { sparaInlamning, serviceKey, hamtaInlamning, sattStatus } from "../../lib/inlamningDb";
+import { artikelForhandsvisning } from "../../lib/artikelForhandsvisning.mjs";
 
 // Tar emot en människas artikel, låter AI-redaktören bedöma den och sparar
 // inlämningen med service role. Ersätter /api/analyze + klientens direkta
@@ -29,17 +30,39 @@ export async function POST(request) {
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "Ogiltig JSON" }, { status: 400 }); }
 
+  // En revidering ägs av samma insändare: verifiera den tidigare tokenen.
+  // Bild, videolänk och typ följer med från den sparade inlämningen.
+  let tidigare = null;
+  if (body?.revision) {
+    const { inlamning_id, token, rubrik_forslag } = body.revision;
+    const id = Number(inlamning_id);
+    const forslag = typeof rubrik_forslag === "string" && rubrik_forslag ? rubrik_forslag : null;
+    if (!Number.isSafeInteger(id) || id <= 0 || !publiceringsTokenMatchar(id, forslag, token, key)) {
+      return Response.json({ error: "Ogiltig revideringstoken." }, { status: 403 });
+    }
+    try { tidigare = await hamtaInlamning(key, id); }
+    catch { return Response.json({ error: "Kunde inte läsa inlämningen." }, { status: 502 }); }
+    if (!tidigare || tidigare.kalla !== "manniska" || tidigare.status !== "inkorg") {
+      return Response.json({ error: "Inlämningen är redan hanterad eller finns inte." }, { status: 409 });
+    }
+    const typ = tidigare.filmrecension ? "filmrecension" : tidigare.kategori === KATEGORI_FOR_TYP.nyhetsartikel ? "nyhetsartikel" : "debattartikel";
+    body = { ...body, typ, bild_url: tidigare.bild_url, bild_fotograf: tidigare.bild_fotograf, youtube_video_id: tidigare.youtube_video_id };
+  }
   const { fel, data } = valideraInlamning(body);
   if (fel) return Response.json({ error: fel }, { status: 400 });
 
-  if (!body.turnstileToken) return Response.json({ error: "CAPTCHA saknas" }, { status: 400 });
-  const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ secret: process.env.TURNSTILE_SECRET_KEY, response: body.turnstileToken }),
-  });
-  const verifyData = await verifyRes.json().catch(() => ({}));
-  if (!verifyData.success) return Response.json({ error: "CAPTCHA-verifiering misslyckades" }, { status: 403 });
+  // Den redan CAPTCHA-verifierade insändarens signerade token ersätter
+  // ett nytt CAPTCHA-steg vid revidering. Samma rate limit gäller.
+  if (!tidigare) {
+    if (!body.turnstileToken) return Response.json({ error: "CAPTCHA saknas" }, { status: 400 });
+    const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: process.env.TURNSTILE_SECRET_KEY, response: body.turnstileToken }),
+    });
+    const verifyData = await verifyRes.json().catch(() => ({}));
+    if (!verifyData.success) return Response.json({ error: "CAPTCHA-verifiering misslyckades" }, { status: 403 });
+  }
 
   let bedomning;
   try {
@@ -57,9 +80,7 @@ export async function POST(request) {
     return Response.json({ error: "AI-utvärdering misslyckades", detalj: err.message }, { status: 502 });
   }
 
-  let id;
-  try {
-    id = await sparaInlamning(key, {
+  const rad = {
       rubrik: data.rubrik,
       forfattare: data.forfattare,
       artikel: data.artikel,
@@ -74,8 +95,21 @@ export async function POST(request) {
       bild_fotograf: data.bild_fotograf,
       youtube_video_id: data.youtube_video_id,
       filmrecension: data.typ === "filmrecension",
-    });
+  };
+  let id;
+  let ersatt = false;
+  try {
+    // Ny version = nytt ID. Tidigare version bevaras som historik men
+    // dess publiceringstoken kan inte längre användas från webbflödet.
+    if (tidigare) {
+      ersatt = (await sattStatus(key, tidigare.id, "avvisad", "inkorg")) > 0;
+      if (!ersatt) return Response.json({ error: "Inlämningen har redan hanterats." }, { status: 409 });
+    }
+    id = await sparaInlamning(key, rad);
   } catch (err) {
+    if (ersatt) {
+      try { await sattStatus(key, tidigare.id, "inkorg", "avvisad"); } catch (e) { console.error("Kunde inte återställa inlämning", tidigare.id, e.message); }
+    }
     return Response.json({ error: "Inlämningen kunde inte sparas", detalj: err.message }, { status: 502 });
   }
 
@@ -83,5 +117,6 @@ export async function POST(request) {
     resultat: bedomning,
     inlamning_id: id,
     token: publiceringsToken(id, bedomning.rubrik, key),
+    preview: artikelForhandsvisning(artikelradFranInlamning(rad)),
   });
 }

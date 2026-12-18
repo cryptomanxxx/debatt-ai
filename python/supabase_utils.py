@@ -1327,7 +1327,8 @@ def skicka_artikel(api_key: str, forfattare: str, amne: str, kategori: str, arti
         # ur URL:en själv — skickar bara den fullständiga länken vidare här,
         # ingen anledning att duplicera parsningen i Python.
         body["youtube_url"] = youtube_url
-    response = httpx.post(DEBATT_API, json=body, timeout=60)
+    from agent_submit import skicka_granskad_artikel
+    response = skicka_granskad_artikel(DEBATT_API, body, timeout=60)
     return response.json()
 
 

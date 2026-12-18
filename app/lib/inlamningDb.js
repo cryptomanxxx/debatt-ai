@@ -50,8 +50,9 @@ export async function listaInlamningar(key, offset, limit) {
   return { rows: await res.json(), total };
 }
 
-export async function sattStatus(key, id, status) {
-  const res = await fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${id}`, {
+export async function sattStatus(key, id, status, franStatus = null) {
+  const villkor = franStatus ? `&status=eq.${encodeURIComponent(franStatus)}` : "";
+  const res = await fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${id}${villkor}`, {
     method: "PATCH",
     headers: headers(key, { Prefer: "return=representation" }),
     body: JSON.stringify({ status }),
@@ -75,7 +76,7 @@ export async function raderaInlamning(key, id) {
  * publicera samma inlämning två gånger. Misslyckas artikeln återställs statusen.
  * Returnerar { artikelId } eller { konflikt: true }.
  */
-export async function publiceraInlamning(key, inl, { rubrik, franStatus } = {}) {
+export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikelrad } = {}) {
   const villkor = franStatus ? `&status=eq.${encodeURIComponent(franStatus)}` : "";
   const lasRes = await fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${inl.id}${villkor}`, {
     method: "PATCH",
@@ -108,7 +109,7 @@ export async function publiceraInlamning(key, inl, { rubrik, franStatus } = {}) 
     artRes = await fetch(`${SB_URL}/rest/v1/artiklar`, {
       method: "POST",
       headers: headers(key, { Prefer: "return=representation" }),
-      body: JSON.stringify(artikelradFranInlamning(inl, rubrik)),
+      body: JSON.stringify(artikelrad || artikelradFranInlamning(inl, rubrik)),
     });
   } catch (err) {
     await aterstall();
@@ -123,6 +124,8 @@ export async function publiceraInlamning(key, inl, { rubrik, franStatus } = {}) 
   try {
     revalidatePath("/");
     revalidatePath("/arkiv");
+    if (artikelId) revalidatePath(`/artikel/${artikelId}`);
+    if (artikelrad?.parent_id != null) revalidatePath(`/artikel/${artikelrad.parent_id}`);
   } catch {}
   return { artikelId };
 }

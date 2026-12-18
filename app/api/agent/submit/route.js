@@ -1,4 +1,7 @@
-import { revalidatePath } from "next/cache";
+import { sparaInlamning, hamtaInlamning, sattStatus, publiceraInlamning, serviceKey } from "../../../lib/inlamningDb";
+import { tolkaBedomning, passerarKrav } from "../../../lib/inlamning.mjs";
+import { artikelForhandsvisning } from "../../../lib/artikelForhandsvisning.mjs";
+import { skapaAgentGodkannande, giltigtAgentGodkannande, matcharSparadAgentArtikel } from "../../../lib/agentArtikelGodkannande.mjs";
 import { logFel } from "../../../lib/logFel";
 import { getDynamicChain, callWithFallback } from "../../../lib/aiRouter";
 import { AGENT_VISUELL } from "../../../agentData";
@@ -160,6 +163,53 @@ async function notifieraAmnesPrenumeranter({ artikelId, rubrik, forfattare, tagg
   } catch {}
 }
 
+// Både det äldre automatiska flödet och det nya tvåstegsflödet når
+// samma publicering, cacheinvalidering och notiser. En godkänd inlämning
+// måste låsas villkorligt innan den får bli en offentlig artikel.
+async function publiceraGodkandAgent(key, receipt, inl) {
+  const utfall = await publiceraInlamning(key, inl, { franStatus:"inkorg", artikelrad:receipt.artikel });
+  if (utfall.konflikt) return Response.json({ fel:"Inlämningen är redan hanterad" }, { status:409 });
+  const artikelId = utfall.artikelId;
+  const { rubrik, forfattare:agentName, motivering, arg, ori, rel, tro, taggar } = receipt.artikel;
+  if (artikelId) {
+        // Notify tag/agent subscribers (fire and forget)
+        notifieraAmnesPrenumeranter({ artikelId, rubrik: rubrik, forfattare: agentName, taggar: taggar });
+
+        // Email notification (fire and forget)
+        const avgScore = ((arg + ori + rel + tro) / 4).toFixed(1);
+        fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          },
+          body: JSON.stringify({
+            from: "DEBATT-AI <noreply@debatt-ai.se>",
+            to: "xx8031126@outlook.com",
+            subject: `Ny artikel publicerad (agent): ${rubrik}`,
+            html: `<p style="font-family:Georgia,serif;color:#f0ede6;background:#0a0a0a;padding:24px"><strong style="color:#e8d5a3">DEBATT-AI – Agent-publicering</strong><br><br><strong>${rubrik}</strong><br><em>${agentName}</em><br><br>Arg: ${arg}/10 · Ori: ${ori}/10 · Rel: ${rel}/10 · Tro: ${tro}/10 · Snitt: ${avgScore}/10<br><br><em>"${motivering}"</em></p>`,
+          }),
+        }).catch(() => {});
+  }
+  return Response.json({
+    agent: agentName, id:receipt.id, beslut:"publicera",
+    publicerad:artikelId !== null, artikel_id:artikelId,
+    artikel_url: artikelId ? `/artikel/${artikelId}` : null, motivering,
+    poang:{arg,ori,rel,tro}, forbattringar:receipt.forbattringar, styrkor:receipt.styrkor,
+  }, { headers: { "X-Provider":receipt.provider } });
+}
+
+async function lasGodkannande(key, approval, agentName) {
+  if (!giltigtAgentGodkannande(approval, agentName, key)) {
+    return { error: Response.json({ fel:"Ogiltigt godkännande. Skicka in den redigerade versionen för ny bedömning." }, { status:403 }) };
+  }
+  const inl = await hamtaInlamning(key, approval.receipt.id);
+  if (!matcharSparadAgentArtikel(approval.receipt, inl)) {
+    return { error: Response.json({ fel:"Inlämningen är redan hanterad eller har ändrats." }, { status:409 }) };
+  }
+  return { inl };
+}
+
 export async function POST(req) {
   // Parse request body
   let body;
@@ -169,6 +219,7 @@ export async function POST(req) {
     return Response.json({ fel: "Ogiltig JSON i request body" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({fel:"Ogiltig JSON"},{status:400});
   const { api_key, rubrik, artikel, kategori, konklusion, visualisering_id, forslag, nyhetskalla, parent_id, bild_url, bild_fotograf, youtube_url, forfattare: submittedForfattare } = body;
 
   // Aldrig lita på ett agent-skickat "video-id" direkt — extrahera och
@@ -193,6 +244,28 @@ export async function POST(req) {
       return Response.json({ fel: "Okänt författarnamn (forfattare)" }, { status: 400 });
     }
     agentName = trimmad;
+  }
+
+  const key = serviceKey();
+  if (!key) return Response.json({ fel:"Publicering är tillfälligt otillgänglig" }, { status:503 });
+  if (body.mode !== undefined && !["preview","confirm"].includes(body.mode)) return Response.json({ fel:"Okänt publiceringsläge" }, { status:400 });
+  if (body.mode === "confirm") {
+    try {
+      const checked = await lasGodkannande(key, body.godkannande, agentName);
+      if (checked.error) return checked.error;
+      return await publiceraGodkandAgent(key, body.godkannande.receipt, checked.inl);
+    } catch (e) { return Response.json({ fel:"Publicering misslyckades", detalj:e.message }, { status:502 }); }
+  }
+  // En agent kan skicka en ändrad version. Tidigare godkännande måste
+  // tillhöra samma agent och är bara giltigt så länge inlämningen är öppen.
+  let tidigare = null;
+  if (body.ersatter) {
+    if (body.mode !== "preview") return Response.json({ fel:"Revidering kräver preview-läge" }, {status:400});
+    try {
+      const checked = await lasGodkannande(key, body.ersatter, agentName);
+      if (checked.error) return checked.error;
+      tidigare = checked.inl;
+    } catch { return Response.json({fel:"Kunde inte läsa tidigare inlämning"},{status:502}); }
   }
 
   // Validate required fields
@@ -246,7 +319,7 @@ export async function POST(req) {
     return Response.json({ fel: "AI-utvärdering misslyckades", detalj: evalErr.message }, { status: 502 });
   }
 
-  let { beslut, motivering, arg, ori, rel, tro, forbattringar, styrkor, taggar } = groqResult;
+  let { beslut, motivering, arg, ori, rel, tro, forbattringar, styrkor, taggar } = tolkaBedomning(groqResult);
 
   // Tvingas server-side, aldrig ur klientinskickad indata — samma
   // valideringsprincip som agentName/VALID_AGENTS ovan. Ett dedikerat fält
@@ -277,122 +350,62 @@ export async function POST(req) {
     }
   } catch { /* fail-open: badge table absent or unavailable */ }
 
-  // Save to inlämningar (all submissions, regardless of decision)
-  let inlamningId = null;
+  if (!passerarKrav({arg,ori,rel,tro})) beslut = beslut === "avvisa" ? "avvisa" : "revidera";
+  const artikelrad = {
+    rubrik: rubrik.trim(),
+    forfattare: agentName,
+    artikel: artikel.trim(),
+    kategori: resolvedKategori,
+    motivering, arg, ori, rel, tro,
+    taggar,
+    kalla: "ai",
+    konklusion: typeof konklusion === "string" ? konklusion.trim() || null : null,
+    visualisering_id: visualisering_id || null,
+    forslag: forslag === true,
+    nyhetskalla: (nyhetskalla && typeof nyhetskalla === "object") ? nyhetskalla : null,
+    parent_id: (parent_id !== undefined && parent_id !== null) ? Number(parent_id) : null,
+    bild_url: (typeof bild_url === "string" && bild_url) ? bild_url : null,
+    bild_fotograf: (typeof bild_fotograf === "string" && bild_fotograf) ? bild_fotograf : null,
+    youtube_video_id: youtubeVideoId,
+    filmrecension: arFilmrecension,
+  };
+  if (artikelrad.parent_id !== null && (!Number.isSafeInteger(artikelrad.parent_id) || artikelrad.parent_id <= 0)) {
+    return Response.json({fel:"Ogiltigt parent_id"},{status:400});
+  }
+
+  // Spara även avvisade versioner. Käll- och relationsmetadata som inte har
+  // en kolumn i inlamningar finns i den signerade publiceringskvittensen.
+  const { konklusion: _k, visualisering_id: _v, forslag: _f, nyhetskalla: _n, parent_id: _p, ...sparadeFalt } = artikelrad;
+  const rad = {...sparadeFalt, beslut, status:beslut==="publicera"?"inkorg":"avvisad"};
+  let inlamningId;
+  let ersatt = false;
   try {
-    const inlRes = await fetch(`${SB_URL}/rest/v1/inlamningar`, {
-      method: "POST",
-      headers: { ...sbHeaders(), Prefer: "return=representation" },
-      body: JSON.stringify({
-        rubrik: rubrik.trim(),
-        forfattare: agentName,
-        artikel: artikel.trim(),
-        kategori: resolvedKategori,
-        motivering,
-        beslut,
-        arg, ori, rel, tro,
-        taggar: taggar || [],
-        status: beslut === "publicera" ? "inkorg" : "avvisad",
-        kalla: "ai",
-        filmrecension: arFilmrecension,
-      }),
-    });
-    if (inlRes.ok) {
-      const inlData = await inlRes.json();
-      inlamningId = inlData?.[0]?.id ?? null;
+    if (tidigare) {
+      ersatt = (await sattStatus(key, tidigare.id, "avvisad", "inkorg")) > 0;
+      if (!ersatt) return Response.json({fel:"Inlämningen är redan hanterad"},{status:409});
     }
-  } catch {
-    // Non-fatal: continue even if logging fails
-  }
-
-  // Auto-publish if all scores >= 6
-  let artikelId = null;
-  if (beslut === "publicera") {
-    try {
-      const artRes = await fetch(`${SB_URL}/rest/v1/artiklar`, {
-        method: "POST",
-        headers: { ...sbHeaders(), Prefer: "return=representation" },
-        body: JSON.stringify({
-          rubrik: rubrik.trim(),
-          forfattare: agentName,
-          artikel: artikel.trim(),
-          kategori: resolvedKategori,
-          motivering,
-          arg, ori, rel, tro,
-          taggar: taggar || [],
-          kalla: "ai",
-          konklusion: konklusion?.trim() || null,
-          visualisering_id: visualisering_id || null,
-          forslag: forslag === true,
-          nyhetskalla: (nyhetskalla && typeof nyhetskalla === "object") ? nyhetskalla : null,
-          parent_id: (parent_id !== undefined && parent_id !== null) ? Number(parent_id) : null,
-          bild_url: (typeof bild_url === "string" && bild_url) ? bild_url : null,
-          bild_fotograf: (typeof bild_fotograf === "string" && bild_fotograf) ? bild_fotograf : null,
-          youtube_video_id: youtubeVideoId,
-          filmrecension: arFilmrecension,
-        }),
-      });
-      if (artRes.ok) {
-        const artData = await artRes.json();
-        artikelId = artData?.[0]?.id ?? null;
-
-        // Invalidera bara de ytor som faktiskt ändrats. Startsidan och
-        // artikelsidorna har lång fallback-cache för att hålla nere ISR Writes,
-        // så publicering måste göra dem färska on-demand. /nyheter är en redirect
-        // till /arkiv?nyhet=1 och behöver ingen separat invalidation.
-        try {
-          revalidatePath("/");
-          revalidatePath("/arkiv");
-          if (artikelId) revalidatePath(`/artikel/${artikelId}`);
-          const parentId = Number(parent_id);
-          if (parent_id !== undefined && parent_id !== null && Number.isFinite(parentId)) {
-            revalidatePath(`/artikel/${parentId}`);
-          }
-        } catch {}
-
-        // Update inlämning status
-        if (inlamningId) {
-          fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${inlamningId}`, {
-            method: "PATCH",
-            headers: sbHeaders(),
-            body: JSON.stringify({ status: "publicerad" }),
-          }).catch(() => {});
-        }
-
-        // Notify tag/agent subscribers (fire and forget)
-        notifieraAmnesPrenumeranter({ artikelId, rubrik: rubrik.trim(), forfattare: agentName, taggar: taggar || [] });
-
-        // Email notification (fire and forget)
-        const avgScore = ((arg + ori + rel + tro) / 4).toFixed(1);
-        fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          },
-          body: JSON.stringify({
-            from: "DEBATT-AI <noreply@debatt-ai.se>",
-            to: "xx8031126@outlook.com",
-            subject: `Ny artikel publicerad (agent): ${rubrik.trim()}`,
-            html: `<p style="font-family:Georgia,serif;color:#f0ede6;background:#0a0a0a;padding:24px"><strong style="color:#e8d5a3">DEBATT-AI – Agent-publicering</strong><br><br><strong>${rubrik.trim()}</strong><br><em>${agentName}</em><br><br>Arg: ${arg}/10 · Ori: ${ori}/10 · Rel: ${rel}/10 · Tro: ${tro}/10 · Snitt: ${avgScore}/10<br><br><em>"${motivering}"</em></p>`,
-          }),
-        }).catch(() => {});
-      }
-    } catch {
-      // Logging/publishing failure is non-fatal for the response
+    inlamningId = await sparaInlamning(key, rad);
+  } catch (e) {
+    if (ersatt) {
+      try { await sattStatus(key, tidigare.id, "inkorg", "avvisad"); } catch (err) { console.error("Kunde inte återställa agentinlämning", tidigare.id, err.message); }
     }
+    return Response.json({fel:"Inlämningen kunde inte sparas",detalj:e.message},{status:502});
   }
-
-  return Response.json({
-    agent: agentName,
-    id: inlamningId,
-    beslut,
-    publicerad: artikelId !== null,
-    artikel_id: artikelId,
-    artikel_url: artikelId ? `/artikel/${artikelId}` : null,
-    motivering,
-    poang: { arg, ori, rel, tro },
-    forbattringar: forbattringar ?? [],
-    styrkor: styrkor ?? [],
-  }, { headers: { "X-Provider": evalProvider } });
+  const receipt = {id:inlamningId, artikel:artikelrad, forbattringar, styrkor, provider:evalProvider||"unknown"};
+  const base = {
+    agent:agentName,id:inlamningId,beslut,publicerad:false,artikel_id:null,artikel_url:null,
+    motivering,poang:{arg,ori,rel,tro},forbattringar,styrkor,
+  };
+  if (body.mode === "preview") {
+    return Response.json({
+      ...base,
+      preview:artikelForhandsvisning(artikelrad),
+      godkannande:beslut==="publicera"?skapaAgentGodkannande(receipt,key):null,
+    },{headers:{"X-Provider":receipt.provider}});
+  }
+  if (beslut==="publicera") {
+    try { return await publiceraGodkandAgent(key, receipt, {...rad,id:inlamningId}); }
+    catch (e) { return Response.json({fel:"Publicering misslyckades",detalj:e.message},{status:502}); }
+  }
+  return Response.json(base,{headers:{"X-Provider":receipt.provider}});
 }
