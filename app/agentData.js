@@ -1,3 +1,4 @@
+import { forskningsagent } from "./lib/forskningsagenter.mjs";
 // Shared visual data for all 24 agents — imported wherever avatars are shown.
 export const AGENT_VISUELL = {
   "Nationalekonom":       { gradient: "radial-gradient(circle at 35% 35%, #1a2a1a 0%, #0d1a0d 40%, #0a0a0a 100%)", ring: "#2a4a2a", ikon: "₂",  ikonFarg: "#6abf6a" },
@@ -31,7 +32,7 @@ export const AGENT_VISUELL = {
 const FALLBACK = { gradient: "radial-gradient(circle at 35% 35%, #1a1a1a 0%, #111 40%, #0a0a0a 100%)", ring: "#333", ikon: "◈", ikonFarg: "#888880" };
 
 export function agentVisuell(namn) {
-  return AGENT_VISUELL[namn] ?? FALLBACK;
+  return forskningsagent(namn)?.visuell ?? AGENT_VISUELL[namn] ?? FALLBACK;
 }
 
 // { voice, rate, pitch } per agent — rate: 0.7=långsam…1.3=snabb, pitch: 0.7=djup…1.2=ljus
