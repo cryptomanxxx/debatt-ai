@@ -93,3 +93,14 @@ test("Oavslutad markup nära rågränsen hanteras som text", () => {
     assert.match(valideraInlamning({ typ:"debattartikel", rubrik:"R", forfattare:"A", artikel }).fel, /för lång/);
   }
 });
+
+test("Galleri följer med till publicering utan raderingstoken", () => {
+  const bas = {typ:"debattartikel", rubrik:"R", forfattare:"A", artikel:text(300), bild_url:BILD};
+  const galleri = [1,2,3,4].map(n=>({url:BILD.replace("0f8f",n+"f8f"),kredit:" Test ",token:"privat"}));
+  const {data} = valideraInlamning({...bas,galleri});
+  assert.deepEqual(artikelradFranInlamning(data).galleri,galleri.map(b=>({url:b.url,kredit:"Test",alt:""})));
+  for (const bad of [[...galleri,galleri[0]], [galleri[0],galleri[0]], [{url:BILD}], [{url:"https://example.com/a.png"}], [null], {}]) {
+    assert.ok(valideraInlamning({...bas,galleri:bad}).fel);
+  }
+  assert.ok(valideraInlamning({...bas,bild_url:null,galleri}).fel);
+});
