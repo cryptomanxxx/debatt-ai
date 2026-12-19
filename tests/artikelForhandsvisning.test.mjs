@@ -128,3 +128,15 @@ test("Autolänkar källnamn inuti formaterad text och bevarar äldre styckeindex
   assert.deepEqual(m.tokensPerStycke[2][0].children[2],{type:"link",href:"https://example.org",text:"Källan"});
   assert.equal(m.tokensPerStycke[3][0].value,"Efter.");
 });
+
+test("Tabeller visas med rubriker, belopp och inline-format", () => {
+  const html = "<table>\n<thead><tr><th>Scenario A</th></tr></thead>\n<tbody><tr><td><strong>25 kr</strong></td></tr></tbody></table>";
+  const preview = artikelForhandsvisning({...row,artikel:html});
+  assert.equal(preview.stycken[0][0].tag,"table");
+  assert.deepEqual(preview.varningar,[]);
+  assert.equal(artikelUpplasning(html).trim().replace(/\s+/g," "),"Scenario A 25 kr");
+  assert.equal(artikelStycken("<table><tr><td>5</td></tr></table>").tokensPerStycke[0][0].children[0].tag,"tbody");
+  for (const bad of ["<table><td>5</td></table>", "<table onclick='x'></table>", "<table><tr>text</tr></table>"]) {
+    assert.equal(artikelStycken(bad).tokensPerStycke[0][0].type,"text");
+  }
+});
