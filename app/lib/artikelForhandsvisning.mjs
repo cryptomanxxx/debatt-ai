@@ -50,7 +50,7 @@ export function formatVarningar(tokensPerStycke) {
 
 // Tal och preview använder samma säkra markupmodell.
 export function artikelUpplasning(text) {
-  return artikelStycken(text).tokensPerStycke.map(artikelTokensText).join("\n\n");
+  return artikelStycken(text).tokensPerStycke.map(tokens => artikelTokensText(tokens)).join("\n\n");
 }
 
 export function artikelForhandsvisning(artikel) {
@@ -73,7 +73,9 @@ export function artikelMatt(artikel = "") {
   if (raw.length > 150_000) {
     return { text: "", wordCount: 0, antal: null, fel: "För mycket HTML eller råtext (max 150 000 teckenenheter). Förenkla formateringen." };
   }
-  const text = artikelUpplasning(raw).trim().replace(/\s+/gu, " ");
+  const text = artikelStycken(raw).tokensPerStycke
+    .map(tokens => artikelTokensText(tokens, { visible: true }))
+    .join("\n\n").trim().replace(/\s+/gu, " ");
   const antal = Array.from(text).length;
   return {
     text, antal, wordCount: text ? text.split(" ").length : 0,
