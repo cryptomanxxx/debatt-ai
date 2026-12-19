@@ -42,6 +42,8 @@ jobs:
       - name: Installera beroenden
         # package-lock.json är gitignorerad, därav npm install och inte npm ci.
         run: npm install --no-audit --no-fund
+      - name: Testa forsknings-MCP
+        run: node --test tests/forskningsMcp.test.mjs
       - name: Bygg
         run: npx next build
         env:

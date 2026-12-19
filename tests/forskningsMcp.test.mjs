@@ -1,0 +1,146 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPair, SignJWT } from "jose";
+import { RESOURCE, METADATA, readMcpConfig, protectedResource } from "../app/lib/forskningsMcpAuth.mjs";
+import { handleResearchMcp } from "../app/lib/forskningsMcp.mjs";
+
+const ROBOT = "debatt-ai-open-robot-economics-lab";
+const ASTRO = "debatt-ai-open-astronomy-lab";
+const ROBOT_KEY = "r".repeat(64), ASTRO_KEY = "a".repeat(64);
+const issuer = "https://issuer.example.invalid";
+const grants = [
+  { subject: "owner", clientId: "robot-client", repos: [ROBOT], scopes: ["research:submit","research:publish"] },
+  { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], scopes: ["research:submit"] },
+];
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+  RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
+  RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
+const { publicKey, privateKey } = await generateKeyPair("RS256");
+const otherKey = (await generateKeyPair("RS256")).privateKey;
+async function token(overrides = {}, signingKey = privateKey) {
+  const now = Math.floor(Date.now()/1000);
+  return new SignJWT({ iss: issuer, aud: RESOURCE, sub: "owner", client_id: "robot-client",
+    scope: "research:submit research:publish", iat: now, exp: now + 600, ...overrides })
+    .setProtectedHeader({ alg: "RS256" }).sign(signingKey);
+}
+const previewArgs = { repo: ROBOT, rubrik: "Kapitalbildningsparadoxen", artikel: "Forskningsutkast", kategori: "Ekonomi" };
+let n = 0;
+const auth = await token();
+function req(method, params, bearer = auth, headers = {}) {
+  const h = { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": "2025-11-25", ...headers };
+  if (bearer) h.Authorization = "Bearer " + bearer;
+  return new Request(RESOURCE, { method: "POST", headers: h, body: JSON.stringify({
+    jsonrpc: "2.0", id: ++n, method, params }) });
+}
+function fixture() {
+  const calls = [];
+  let used = false;
+  const receipt = { id: 21, artikel: { forfattare: "Open Robot Economics Lab", artikel: previewArgs.artikel }, extra: "fixed" };
+  const signed = { receipt, token: "test-signature" };
+  const submit = async request => {
+    const body = await request.json(); calls.push(body);
+    if (body.mode === "confirm") {
+      if (used) return Response.json({ fel: "already handled" }, { status: 409 });
+      if (JSON.stringify(body.godkannande) !== JSON.stringify(signed)) return Response.json({ fel: "invalid signature" }, { status: 403 });
+      used = true;
+      return Response.json({ agent: body.forfattare, id: 21, beslut: "publicera", publicerad: true, artikel_id: 99, artikel_url: "/artikel/99" });
+    }
+    const rejected = body.artikel === "reject";
+    return Response.json({ agent: body.forfattare, id: 21, beslut: rejected ? "avvisa" : "publicera",
+      publicerad: false, motivering: "test review", poang: { arg: 8, ori: 8, rel: 8, tro: 8 },
+      godkannande: rejected ? null : signed, api_key: body.api_key, internalSecret: "should-not-leak" });
+  };
+  return { calls, submit };
+}
+async function rpc(method, params, opts = {}) {
+  const f = opts.fixture ?? fixture();
+  const response = await handleResearchMcp(req(method, params, opts.bearer === undefined ? auth : opts.bearer, opts.headers),
+    { env: opts.env ?? env, submit: f.submit, keyResolver: publicKey });
+  const result = await response.json();
+  return { response, result, calls: f.calls };
+}
+const content = r => JSON.parse(r.result.result.content[0].text);
+const tool = (name, args, opts) => rpc("tools/call", { name, arguments: args }, opts);
+
+test("fail closed before config; protected resource metadata is explicit", async () => {
+  const r = await rpc("tools/list", {}, { env: {} });
+  assert.equal(r.response.status, 503);
+  assert.equal(r.calls.length, 0);
+  assert.equal(readMcpConfig({...env,RESEARCH_MCP_GRANTS:"[]"}),null);
+  assert.equal(readMcpConfig({...env,RESEARCH_MCP_OAUTH_JWKS:"http://issuer.invalid/jwks"}),null);
+  assert.equal(readMcpConfig({...env,RESEARCH_MCP_GRANTS:JSON.stringify([...grants,grants[0]])}),null);
+  assert.deepEqual(protectedResource(readMcpConfig(env)).authorization_servers,[issuer]);
+  assert.equal(protectedResource(readMcpConfig(env)).resource,RESOURCE);
+});
+test("reject unauthenticated, forged, expired, wrong issuer and wrong audience tokens", async () => {
+  for (const bearer of [null, "fake", await token({}, otherKey), await token({ exp: 1 }),
+    await token({ iss: "https://evil.invalid" }), await token({ aud: "authenticated" }),
+    await token({ aud: [RESOURCE, "another-service"] }), await token({ client_id: undefined })]) {
+    const r = await rpc("tools/list", {}, { bearer });
+    assert.equal(r.response.status, 401);
+    assert.ok(r.response.headers.get("WWW-Authenticate").includes(METADATA));
+    assert.equal(r.calls.length, 0);
+  }
+  for(const override of [{ sub:"other" }, {client_id:"other"}, {scope:"openid"}]) {
+    const r = await rpc("tools/list", {}, { bearer:await token(override) });
+    assert.equal(r.response.status,403);
+  }
+  assert.equal((await rpc("tools/list", {}, {headers:{origin:"https://evil.invalid"}})).response.status,403);
+});
+test("real MCP initialize and authenticated tool discovery", async () => {
+  const init = await rpc("initialize", { protocolVersion:"2025-11-25", capabilities:{}, clientInfo:{name:"test",version:"1"} });
+  assert.equal(init.response.status,200);
+  assert.equal(init.result.result.serverInfo.name,"Debatt-AI Research");
+  const list = await rpc("tools/list",{});
+  assert.deepEqual(list.result.result.tools.map(t=>t.name),["list_research_agents","preview_article","publish_article"]);
+  const astro = await rpc("tools/list",{}, {bearer:await token({client_id:"astronomy-client"})});
+  assert.deepEqual(astro.result.result.tools.map(t=>t.name),["list_research_agents","preview_article"]);
+  const robot = await tool("list_research_agents",{});
+  assert.deepEqual(content(robot).agents.map(a=>a.repo),[ROBOT]);
+});
+test("MCP preview uses only internal key and exact identity, never exposes secret", async () => {
+  const r = await tool("preview_article", previewArgs);
+  assert.equal(r.response.status,200);
+  assert.equal(r.calls[0].api_key,ROBOT_KEY);
+  assert.equal(r.calls[0].forfattare,"Open Robot Economics Lab");
+  assert.equal(r.calls[0].mode,"preview");
+  assert.equal(content(r).publicerad,false);
+  assert.ok(content(r).godkannande);
+  assert.ok(!JSON.stringify(r.result).includes(ROBOT_KEY));
+  assert.ok(!JSON.stringify(r.result).includes("should-not-leak"));
+});
+test("cross-repo, key override and author spoof are rejected before editor", async () => {
+  for (const args of [{...previewArgs,repo:ASTRO},{...previewArgs,api_key:ASTRO_KEY},{...previewArgs,forfattare:"Nationalekonom"},{...previewArgs,mode:"confirm"}]) {
+    const r = await tool("preview_article",args);
+    assert.equal(r.calls.length,0);
+    assert.ok(r.result.error || r.result.result.isError);
+  }
+  const r = await tool("preview_article", previewArgs, {env:{...env,RESEARCH_AGENT_API_KEYS:"{}"}});
+  assert.equal(content(r).status,503);
+  assert.equal(r.calls.length,0);
+});
+test("signed approval is opaque in transport, exact on confirm and cannot be replayed", async () => {
+  const f = fixture();
+  const draft = await tool("preview_article",previewArgs,{fixture:f});
+  const approval = content(draft).godkannande;
+  const malformed = await tool("publish_article",{repo:ROBOT,godkannande:"bad"},{fixture:f});
+  assert.equal(content(malformed).status,403);
+  assert.equal(f.calls.length,1);
+  const tampered = JSON.parse(Buffer.from(approval,"base64url").toString("utf8"));
+  tampered.receipt.artikel.artikel = "changed";
+  const changed = await tool("publish_article",{repo:ROBOT,godkannande:Buffer.from(JSON.stringify(tampered)).toString("base64url")},{fixture:f});
+  assert.equal(content(changed).status,403);
+  const good = await tool("publish_article",{repo:ROBOT,godkannande:approval},{fixture:f});
+  assert.equal(content(good).publicerad,true);
+  assert.equal(content(good).artikel_id,99);
+  const repeat = await tool("publish_article",{repo:ROBOT,godkannande:approval},{fixture:f});
+  assert.equal(content(repeat).status,409);
+});
+test("nonapproved draft cannot produce receipt; preview-only identity cannot publish",async()=>{
+  const rejected = await tool("preview_article",{...previewArgs,artikel:"reject"});
+  assert.equal(content(rejected).godkannande,null);
+  const limited = await tool("publish_article",{repo:ROBOT,godkannande:"bad"},{bearer:await token({scope:"research:submit"})});
+  assert.equal(limited.calls.length,0);
+  assert.ok(limited.result.error || limited.result.result.isError);
+});
