@@ -61,9 +61,12 @@ acl_entries AS (
  CROSS JOIN LATERAL aclexplode(d.defaclacl) a
  WHERE n.nspname='public' AND d.defaclobjtype IN ('r','S','f')
 )
-SELECT DISTINCT a.kind,r.role_name,a.privilege_type,a.is_grantable
+-- Multiple ACL entries can convey the same effective privilege. Grant option
+-- is effective if at least one of the contributing entries grants it.
+SELECT a.kind,r.role_name,a.privilege_type,bool_or(a.is_grantable) AS is_grantable
 FROM acl_entries a CROSS JOIN (VALUES ('anon'),('service_role'),('authenticated')) r(role_name)
-WHERE CASE WHEN a.grantee=0 THEN true ELSE pg_has_role(r.role_name,a.grantee,'USAGE') END;
+WHERE CASE WHEN a.grantee=0 THEN true ELSE pg_has_role(r.role_name,a.grantee,'USAGE') END
+GROUP BY a.kind,r.role_name,a.privilege_type;
 CREATE TEMP TABLE mcp_phase2_defaults_before ON COMMIT DROP AS SELECT * FROM mcp_phase2_defaults;
 
 -- Remove the implicit PUBLIC route as well as direct authenticated grants.
