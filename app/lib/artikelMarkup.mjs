@@ -5,11 +5,18 @@ import { parseRawAnchors, insertNamedLink } from "./rawAnchors.mjs";
 const INLINE = new Set(["strong", "b", "em", "i", "u", "br"]);
 const BLOCK = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol"]);
 const LIST = new Set(["ul", "ol"]);
+const TABLE = new Map([
+  ["table", ["thead","tbody","tr","tfoot","caption"]],
+  ["thead", ["tr"]], ["tbody", ["tr"]], ["tfoot", ["tr"]],
+  ["tr", ["th","td"]],
+]);
 const TAG = /<!--[^]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'>])*?>/iy;
 const SIMPLE_TAG = /^<(\/?)([a-z][a-z0-9]*)(\s*\/?)>$/i;
 const MAX_DEPTH = 32;
 
 function allowedChild(parent, child) {
+  if (TABLE.has(parent)) return TABLE.get(parent).includes(child);
+  if (child === "table") return parent === null;
   if (LIST.has(parent)) return child === "li";
   if (child === "li") return false;
   if (parent === null || parent === "li") return INLINE.has(child) || BLOCK.has(child);
@@ -34,6 +41,10 @@ export function parseArtikelMarkup(paragraph) {
   const stack = [root];
   const current = () => stack[stack.length - 1];
   function append(token) {
+    if (TABLE.has(current().tag)) {
+      if (token.type === "text" && !token.value.trim()) return true;
+      if (token.type !== "element" || !allowedChild(current().tag, token.tag)) return false;
+    }
     // Whitespace mellan listpunkterna är inte eget innehåll i en lista.
     if (LIST.has(current().tag)) {
       if (token.type === "text" && !token.value.trim()) return true;
@@ -68,7 +79,7 @@ export function parseArtikelMarkup(paragraph) {
       last = match.index + match[0].length;
       const parsed = SIMPLE_TAG.exec(match[0]);
       const tag = parsed?.[2].toLowerCase();
-      if (!parsed || !(INLINE.has(tag) || BLOCK.has(tag) || tag === "li")) {
+      if (!parsed || !(INLINE.has(tag) || BLOCK.has(tag) || tag === "li" || TABLE.has(tag) || ["td","th","caption"].includes(tag))) {
         // Okänd tagg, kommentar eller attribut: behåll synlig och overksam.
         if (!append({ type:"text", value:match[0] })) return original;
         continue;
@@ -77,6 +88,15 @@ export function parseArtikelMarkup(paragraph) {
       const selfClosing = parsed[3].trim() === "/";
       if (closing) {
         if (selfClosing || tag === "br" || current().tag !== tag) return original;
+        // React kräver explicit tbody även för tabeller med bara tr.
+        if (tag === "table") {
+          const children = current().children;
+          const rows = children.filter(t => t.tag === "tr");
+          if (rows.length) {
+            if (rows.length !== children.length) return original;
+            current().children = [{ type:"element", tag:"tbody", children:rows }];
+          }
+        }
         stack.pop();
         continue;
       }
