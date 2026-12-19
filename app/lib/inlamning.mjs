@@ -7,6 +7,7 @@
 // alla opublicerade inlämningar, och publicera en artikel med påhittade poäng
 // utan att AI-redaktören någonsin bedömt den. Nu bygger servern prompten,
 // sparar inlämningen och publicerar den bara om de SPARADE poängen räcker.
+import { giltigLasarbild, valideraGalleri } from "./artikelBilder.mjs";
 import { artikelMatt } from "./artikelForhandsvisning.mjs";
 import { delningsToken, tokenMatchar } from "./lasarbildToken.mjs";
 
@@ -21,12 +22,9 @@ export const MAX_RUBRIK = 300;
 export const MAX_FORFATTARE = 100;
 export { MAX_ARTIKEL } from "./artikelForhandsvisning.mjs";
 
-const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
-const LASARBILD_PREFIX = `${SB_URL}/storage/v1/object/public/lasarbilder/`;
 // Samma form som app/lib/youtube.js (dupliceras här så modulen kan testas
 // med node --test, där .js-filer tolkas som CommonJS).
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
-const LASARBILD_FILNAMN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i;
 
 const JSON_FORMAT = `Svara ENDAST med JSON (inga andra tecken):
 {"beslut":"publicera","motivering":"kort motivering","arg":8,"ori":7,"rel":9,"tro":8,"forbattringar":["förslag 1","förslag 2"],"styrkor":["styrka 1"],"rubrik":null,"taggar":["tagg1","tagg2","tagg3"]}
@@ -76,11 +74,9 @@ export function valideraInlamning(body) {
   if (!matt.text) return { fel: "Artikeltext saknas." };
   if (matt.wordCount < MIN_ORD[typ]) return { fel: `Texten behöver minst ${MIN_ORD[typ]} ord.` };
 
-  let bild_url = null;
-  if (typeof b.bild_url === "string" && b.bild_url.startsWith(LASARBILD_PREFIX)) {
-    const filnamn = b.bild_url.slice(LASARBILD_PREFIX.length);
-    if (LASARBILD_FILNAMN_RE.test(filnamn)) bild_url = b.bild_url;
-  }
+  const bild_url = giltigLasarbild(b.bild_url) ? b.bild_url : null;
+  const galleri = valideraGalleri(b.galleri, bild_url);
+  if (!galleri) return { fel: "Kontrollera antalet bilder och bildadresserna." };
   const bild_fotograf = bild_url && typeof b.bild_fotograf === "string"
     ? (b.bild_fotograf.trim().slice(0, 200) || null)
     : null;
@@ -88,7 +84,7 @@ export function valideraInlamning(body) {
     ? b.youtube_video_id
     : null;
 
-  return { data: { typ, rubrik, forfattare, artikel, bild_url, bild_fotograf, youtube_video_id } };
+  return { data: { typ, rubrik, forfattare, artikel, bild_url, bild_fotograf, galleri, youtube_video_id } };
 }
 
 export function byggBedomningsMeddelanden({ typ, rubrik, forfattare, artikel }) {
@@ -163,6 +159,7 @@ export function artikelradFranInlamning(inl, rubrik) {
     arg: inl.arg, ori: inl.ori, rel: inl.rel, tro: inl.tro,
     taggar: Array.isArray(inl.taggar) ? inl.taggar : [],
     kalla: inl.kalla || "manniska",
+    ...(inl.galleri?.length ? { galleri: inl.galleri } : {}),
     bild_url: inl.bild_url || null,
     bild_fotograf: inl.bild_fotograf || null,
     youtube_video_id: inl.youtube_video_id || null,
