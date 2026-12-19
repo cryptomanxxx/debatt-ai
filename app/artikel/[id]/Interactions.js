@@ -76,16 +76,6 @@ export default function Interactions({ artikelId }) {
     fetchVotes(artikelId).then(setVotes);
     fetchComments(artikelId).then(setComments);
 
-    // Track reads once per browser session
-    const key = `read_${artikelId}`;
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, "1");
-      fetch(`${SB_URL}/rest/v1/rpc/increment_lasningar`, {
-        method: "POST",
-        headers: SB_HEADERS,
-        body: JSON.stringify({ p_artikel_id: artikelId }),
-      }).catch(() => {});
-    }
   }, [artikelId]);
 
   async function castVote(rod) {

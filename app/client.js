@@ -105,9 +105,9 @@ async function fetchAktivitetsFeed() {
 }
 
 async function incrementVisitors() {
-  await fetch(`${SB_URL}/rest/v1/rpc/increment_visitors`, {
+  await fetch("/api/besokare", {
     method: "POST",
-    headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
   });
 }
