@@ -65,3 +65,16 @@ test("artikelraden byggs ur sparade fält, nyhetsmarkör bara för människors n
   assert.equal(artikelradFranInlamning({ ...inl, kategori: "Debatt" }).nyhetskalla, null);
   assert.equal(artikelradFranInlamning({ ...inl, kalla: "ai" }).nyhetskalla, null);
 });
+
+test("50 000 synliga tecken genom analys och publicering", () => {
+  const bas = { typ: "debattartikel", rubrik: "R", forfattare: "A" };
+  const body = "ord ".repeat(300).padEnd(49999, "ä") + "🤖";
+  const artikel = "<p><strong>" + body + "</strong></p>";
+  const { data } = valideraInlamning({ ...bas, artikel });
+  assert.equal(artikelradFranInlamning(data).artikel, artikel);
+  assert.ok(byggBedomningsMeddelanden(data)[0].content.endsWith(body));
+  for (const extra of [body + "x", "<p>" + body + "x</p>", "<p> </p>".repeat(400), "<b>ord</b>".repeat(300), "a".repeat(150001)]) {
+    assert.ok(valideraInlamning({ ...bas, artikel: extra }).fel);
+  }
+  assert.ok(valideraInlamning({ ...bas, artikel: "<p>ord</p>".repeat(300) }).data);
+});
