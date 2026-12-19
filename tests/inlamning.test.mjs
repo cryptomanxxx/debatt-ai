@@ -78,3 +78,18 @@ test("50 000 synliga tecken genom analys och publicering", () => {
   }
   assert.ok(valideraInlamning({ ...bas, artikel: "<p>ord</p>".repeat(300) }).data);
 });
+
+test("Avvisade länkar räknas och bedöms som synlig råtext", () => {
+  const bas = { typ: "debattartikel", rubrik: "R", forfattare: "A" };
+  const make = n => text(300) + ' <strong><a href="' + "x".repeat(n) + '">ord</a></strong>';
+  assert.ok(valideraInlamning({ ...bas, artikel: make(60000) }).fel);
+  const { data } = valideraInlamning({ ...bas, artikel: make(15000) });
+  assert.ok(byggBedomningsMeddelanden(data)[0].content.includes("x".repeat(15000)));
+});
+
+test("Oavslutad markup nära rågränsen hanteras som text", () => {
+  for (const start of ["<p", "<a ", "<a >", "<!--"]) {
+    const artikel = start.repeat(Math.floor(149998 / start.length));
+    assert.match(valideraInlamning({ typ:"debattartikel", rubrik:"R", forfattare:"A", artikel }).fel, /för lång/);
+  }
+});
