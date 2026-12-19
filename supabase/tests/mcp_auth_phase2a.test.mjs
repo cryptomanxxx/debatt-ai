@@ -62,3 +62,19 @@ for(const [name,setup,error] of [
     assert.deepEqual(await rights(db),before);
   }finally{await db.close();}
 });
+
+test('PUBLIC and explicit grant-option defaults combine into one effective runtime privilege',async()=>{
+  const db=await fixture();try {
+    await db.exec(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON ROUTINES TO anon,service_role WITH GRANT OPTION;
+      CREATE FUNCTION public.before_fn() RETURNS int LANGUAGE sql AS 'SELECT 1';`);
+    const check=async(name)=>(await db.query(`SELECT has_function_privilege('anon',$1,'EXECUTE WITH GRANT OPTION') anon,
+      has_function_privilege('service_role',$1,'EXECUTE WITH GRANT OPTION') service,
+      has_function_privilege('authenticated',$1,'EXECUTE') auth`,[name])).rows[0];
+    assert.deepEqual(await check('public.before_fn()'),{anon:true,service:true,auth:true});
+    await db.exec(sql);
+    await db.exec(`CREATE FUNCTION public.after_fn() RETURNS int LANGUAGE sql AS 'SELECT 1';`);
+    assert.deepEqual(await check('public.before_fn()'),{anon:true,service:true,auth:false});
+    assert.deepEqual(await check('public.after_fn()'),{anon:true,service:true,auth:false});
+    await db.exec(sql);
+  }finally{await db.close();}
+});
