@@ -8,7 +8,12 @@ const LANK_STIL = { color: "#38bdf8", textDecoration: "underline", textDecoratio
 
 // Bara uttryckligen tillåtna React-element och validerade HTTP(S)-länkar.
 // Varken användarens attribut eller råa HTML-strängar skickas till DOM:en.
+const cell = {padding:"0.55em 0.7em",border:"1px solid #ffffff36",textAlign:"left",verticalAlign:"top",minWidth:"6em",overflowWrap:"anywhere"};
 const ELEMENT_STIL = {
+  table:{borderCollapse:"collapse",width:"100%",fontSize:"0.92em",lineHeight:1.45},
+  caption:{textAlign:"left",fontWeight:700,paddingBottom:"0.5em"},
+  thead:{}, tbody:{}, tfoot:{}, tr:{},
+  th:{...cell,background:"#ffffff12",fontWeight:700}, td:cell,
   p:{margin:"0 0 0.75em"},
   h1:{fontSize:"1.5em",lineHeight:1.3,margin:"0 0 0.5em"},
   h2:{fontSize:"1.4em",lineHeight:1.3,margin:"0 0 0.5em"},
@@ -37,6 +42,11 @@ function renderTokens(tokens, keyPrefix, headingIds) {
     if (t.type === "element" && Object.hasOwn(ELEMENT_STIL, t.tag)) {
       const path = `${keyPrefix}-${i}`;
       const props = {key:path,style:ELEMENT_STIL[t.tag],id:headingIds.get(path)};
+      if (t.tag === "table") return (
+        <div key={path} tabIndex={0} role="region" aria-label="Tabell" style={{overflowX:"auto",maxWidth:"100%",marginBottom:"0.75em"}}>
+          <table style={ELEMENT_STIL.table}>{renderTokens(t.children,path,headingIds)}</table>
+        </div>
+      );
       return t.tag === "br" ? createElement("br",props) :
         createElement(t.tag,props,renderTokens(t.children,path,headingIds));
     }
@@ -159,7 +169,7 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
         const hasVotes = (votes[i] || 0) > 0;
         const isVoted = !!voted[i];
         // Block-element får inte nästlas inuti ett p-element.
-        const Body = tokensPerStycke[i].some(t => t.type === "element" && /^(?:p|h[1-6]|ul|ol)$/.test(t.tag)) ? "div" : "p";
+        const Body = tokensPerStycke[i].some(t => t.type === "element" && /^(?:p|h[1-6]|ul|ol|table)$/.test(t.tag)) ? "div" : "p";
         const rowClass=[styles.row,headingRows.has(i)?styles.headingRow:"",referenceRows.has(i)?styles.referenceRow:""].filter(Boolean).join(" ");
         return (
           <div key={i} className={rowClass}>
