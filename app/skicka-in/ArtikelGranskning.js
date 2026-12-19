@@ -1,4 +1,5 @@
 "use client";
+import { artikelMatt, MAX_ARTIKEL } from "../lib/artikelForhandsvisning.mjs";
 import { useState } from "react";
 import ArgumentRoster from "../artikel/[id]/ArgumentRoster";
 import styles from "../artikel/[id]/ArtikelLayout.module.css";
@@ -24,7 +25,7 @@ function Forhandsvisning({ artikel }) {
           <span style={{fontSize:"11px",color:C.muted}}>{artikel.kalla==="ai"?"AI":"MÄNNISKA"}</span>
         </div>
         <ArtikelRubrik artikel={artikel} />
-        <p style={{fontSize:"15px",fontStyle:"italic",color:C.muted,margin:0}}>{artikel.forfattare} · ca {Math.max(1,Math.round((artikel.artikel||"").split(/\s+/).filter(Boolean).length/200))} min läsning</p>
+        <p style={{fontSize:"15px",fontStyle:"italic",color:C.muted,margin:0}}>{artikel.forfattare} · ca {Math.max(1,Math.round(artikelMatt(artikel.artikel).wordCount/200))} min läsning</p>
         <ArtikelMotivering artikel={artikel} />
       </div>
       <ArtikelMedia artikel={artikel} />
@@ -45,10 +46,10 @@ export default function ArtikelGranskning({ draft, result, approved, saving, onP
   const rubrik = suggestion && result.rubrik ? result.rubrik : draft.rubrik;
   const current = editing ? {...draft,...revision,motivering:null,taggar:[]} : {...draft,rubrik};
   const min = draft.filmrecension?150:300;
-  const wordCount = (current.artikel||"").trim().split(/\s+/).filter(Boolean).length;
+  const { wordCount, antal, fel: langdFel } = artikelMatt(current.artikel);
   const canReview = revision && revision.rubrik.trim() && revision.rubrik.trim().length<=300 &&
     revision.forfattare.trim() && revision.forfattare.trim().length<=100 &&
-    revision.artikel.trim().length<=12000 && wordCount>=min;
+    !langdFel && wordCount>=min;
   const changed = revision && ["rubrik","forfattare","artikel"].some(k=>revision[k]!==draft[k]);
   async function review() {
     setReviewing(true); setError("");
@@ -71,9 +72,10 @@ export default function ArtikelGranskning({ draft, result, approved, saving, onP
         <p style={{fontSize:"13px",lineHeight:1.5,color:C.muted,margin:0}}>Ändringar kräver en ny bedömning av AI-redaktören. Bild, video och artikeltyp bevaras.</p>
         <label style={{fontSize:"13px",color:C.muted}}>Rubrik<input style={field} disabled={reviewing} value={revision.rubrik} maxLength={300} onChange={e=>setRevision(v=>({...v,rubrik:e.target.value}))}/></label>
         <label style={{fontSize:"13px",color:C.muted}}>Författare<input style={field} disabled={reviewing} value={revision.forfattare} maxLength={100} onChange={e=>setRevision(v=>({...v,forfattare:e.target.value}))}/></label>
-        <label style={{fontSize:"13px",color:C.muted}}>Artikeltext<textarea style={{...field,resize:"vertical"}} disabled={reviewing} rows={16} maxLength={12000} value={revision.artikel} onChange={e=>setRevision(v=>({...v,artikel:e.target.value}))}/></label>
+        <label style={{fontSize:"13px",color:C.muted}}>Artikeltext<textarea style={{...field,resize:"vertical"}} disabled={reviewing} rows={16} value={revision.artikel} onChange={e=>setRevision(v=>({...v,artikel:e.target.value}))}/></label>
         <p style={{fontSize:"12px",color:C.muted,lineHeight:1.5,margin:0}}>Stödd HTML: stycken, rubriker, listor, fet/kursiv/understruken text, radbrytningar och HTTP(S)-länkar. Använd inga attribut utom i länkar och håll matchande taggar i samma stycke (utan blankrad mellan dem).</p>
-        <p style={{fontSize:"12px",color:wordCount>=min?C.green:C.red,margin:0}}>{wordCount} ord · minst {min} · {(revision.artikel||"").length}/12 000 tecken</p>
+        <p style={{fontSize:"12px",color:wordCount>=min?C.green:C.red,margin:0}}>{wordCount} ord · minst {min}{antal !== null && <> · {antal.toLocaleString("sv-SE")} / {MAX_ARTIKEL.toLocaleString("sv-SE")} tecken</>}
+                    {langdFel && <span role="alert" style={{display:"block",color:C.red}}>{langdFel}</span>}</p>
         <div style={{display:"flex",gap:"10px",flexWrap:"wrap"}}>
           <button style={{...button,color:C.green,borderColor:C.green}} disabled={!canReview||!changed||reviewing} onClick={review}>{reviewing?"Redaktören läser…":"Skicka ändringarna till AI-redaktören"}</button>
           <button style={button} disabled={reviewing} onClick={()=>{setEditing(false);setRevision(null);setError("");}}>Avbryt redigering</button>
