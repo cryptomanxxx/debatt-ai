@@ -46,7 +46,7 @@ export async function POST(request) {
       return Response.json({ error: "Inlämningen är redan hanterad eller finns inte." }, { status: 409 });
     }
     const typ = tidigare.filmrecension ? "filmrecension" : tidigare.kategori === KATEGORI_FOR_TYP.nyhetsartikel ? "nyhetsartikel" : "debattartikel";
-    body = { ...body, typ, bild_url: tidigare.bild_url, bild_fotograf: tidigare.bild_fotograf, youtube_video_id: tidigare.youtube_video_id };
+    body = { ...body, typ, galleri: tidigare.galleri, bild_url: tidigare.bild_url, bild_fotograf: tidigare.bild_fotograf, youtube_video_id: tidigare.youtube_video_id };
   }
   const { fel, data } = valideraInlamning(body);
   if (fel) return Response.json({ error: fel }, { status: 400 });
@@ -91,6 +91,7 @@ export async function POST(request) {
       taggar: bedomning.taggar,
       status: "inkorg",
       kalla: "manniska",
+      ...(data.galleri.length ? { galleri: data.galleri } : {}),
       bild_url: data.bild_url,
       bild_fotograf: data.bild_fotograf,
       youtube_video_id: data.youtube_video_id,
