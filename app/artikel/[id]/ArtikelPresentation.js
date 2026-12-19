@@ -1,3 +1,4 @@
+import { valideraGalleri } from "../../lib/artikelBilder.mjs";
 import { arGiltigtYoutubeId, youtubeEmbedUrl } from "../../lib/youtube";
 import styles from "./ArtikelLayout.module.css";
 
@@ -19,6 +20,7 @@ export function ArtikelMotivering({ artikel }) {
   </>;
 }
 export function ArtikelMedia({ artikel }) {
+  const bilder = valideraGalleri(artikel.galleri, artikel.bild_url) || [];
   return <>
         {/* Omslagsbild */}
         {artikel.bild_url && (
@@ -35,6 +37,18 @@ export function ArtikelMedia({ artikel }) {
             )}
           </div>
         )}
+
+        {bilder.length > 0 && <section aria-label="Bildgalleri" className={styles.media}
+          style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:12}}>
+          {bilder.map(({url,kredit,alt},i)=>(
+            <figure key={url} style={{margin:0,minWidth:0}}>
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                <img loading="lazy" src={url} alt={alt || "Öppna bild " + (i+2)} style={{width:"100%",height:180,objectFit:"contain",background:C.surface,borderRadius:6}}/>
+              </a>
+              {kredit && <figcaption style={{fontSize:13,overflowWrap:"anywhere"}}>Foto: {kredit}</figcaption>}
+            </figure>
+          ))}
+        </section>}
 
         {/* YouTube-video — spelas upp direkt i artikeln, inte bara som länk.
             Re-validerar id:t här på nytt (aldrig lita på att DB-fältet redan

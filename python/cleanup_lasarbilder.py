@@ -49,7 +49,7 @@ def hamta_anvanda_filnamn(h_read):
         while True:
             try:
                 r = httpx.get(
-                    f"{SB_URL}/rest/v1/{tabell}?select=bild_url&bild_url=not.is.null"
+                    f"{SB_URL}/rest/v1/{tabell}?select=bild_url,galleri&order=id.asc&or=(bild_url.not.is.null,galleri.not.is.null)"
                     f"&limit={page}&offset={offset}",
                     headers=h_read, timeout=30,
                 )
@@ -62,9 +62,11 @@ def hamta_anvanda_filnamn(h_read):
                 print(f"FEL: kunde inte läsa {tabell} (offset {offset}): {e}", file=sys.stderr)
                 sys.exit(1)
             for rad in sida:
-                m = FILNAMN_RE.search(rad.get("bild_url") or "")
-                if m:
-                    anvanda.add(m.group(1).lower())
+                urls = [rad.get("bild_url")] + [b.get("url") for b in (rad.get("galleri") or [])]
+                for url in urls:
+                    m = FILNAMN_RE.search(url or "")
+                    if m:
+                        anvanda.add(m.group(1).lower())
             if len(sida) < page:
                 break
             offset += page
