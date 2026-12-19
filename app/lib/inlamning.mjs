@@ -7,6 +7,7 @@
 // alla opublicerade inlämningar, och publicera en artikel med påhittade poäng
 // utan att AI-redaktören någonsin bedömt den. Nu bygger servern prompten,
 // sparar inlämningen och publicerar den bara om de SPARADE poängen räcker.
+import { artikelMatt } from "./artikelForhandsvisning.mjs";
 import { delningsToken, tokenMatchar } from "./lasarbildToken.mjs";
 
 export const MIN_SCORE = 6;
@@ -18,7 +19,7 @@ export const KATEGORI_FOR_TYP = {
 };
 export const MAX_RUBRIK = 300;
 export const MAX_FORFATTARE = 100;
-export const MAX_ARTIKEL = 12_000;
+export { MAX_ARTIKEL } from "./artikelForhandsvisning.mjs";
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 const LASARBILD_PREFIX = `${SB_URL}/storage/v1/object/public/lasarbilder/`;
@@ -54,7 +55,7 @@ En recension publiceras om ALLA fyra poäng är minst ${MIN_SCORE}/10. Kräv ALD
 
 ${JSON_FORMAT}`;
 
-const ord = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
+
 
 /**
  * Validerar och normaliserar en inlämning. Returnerar `{ fel }` eller
@@ -70,8 +71,10 @@ export function valideraInlamning(body) {
   const artikel = typeof b.artikel === "string" ? b.artikel.trim() : "";
   if (!rubrik || rubrik.length > MAX_RUBRIK) return { fel: "Rubrik saknas eller är för lång." };
   if (!forfattare || forfattare.length > MAX_FORFATTARE) return { fel: "Författarnamn saknas eller är för långt." };
-  if (!artikel || artikel.length > MAX_ARTIKEL) return { fel: `Artikeltext saknas eller är för lång (max ${MAX_ARTIKEL} tecken).` };
-  if (ord(artikel) < MIN_ORD[typ]) return { fel: `Texten behöver minst ${MIN_ORD[typ]} ord.` };
+  const matt = artikelMatt(artikel);
+  if (matt.fel) return { fel: matt.fel };
+  if (!matt.text) return { fel: "Artikeltext saknas." };
+  if (matt.wordCount < MIN_ORD[typ]) return { fel: `Texten behöver minst ${MIN_ORD[typ]} ord.` };
 
   let bild_url = null;
   if (typeof b.bild_url === "string" && b.bild_url.startsWith(LASARBILD_PREFIX)) {
@@ -90,7 +93,12 @@ export function valideraInlamning(body) {
 
 export function byggBedomningsMeddelanden({ typ, rubrik, forfattare, artikel }) {
   const prompt = typ === "filmrecension" ? FILM_REVIEW_SYSTEM_PROMPT : SYSTEM_PROMPT;
-  return [{ role: "user", content: `${prompt}\n\nRubrik: ${rubrik}\nFörfattare: ${forfattare}\n\n${artikel}` }];
+  // Behåll referensadresser i korta texter. Vid långa inlägg får hela
+  // lästexten plats utan kostnaden för attribut och upprepad markup.
+  const underlag = artikel.length > 12_000
+    ? "Bedöm hela texten inklusive avslutningen. Länkar visas som länktext.\n" + artikelMatt(artikel).text
+    : artikel;
+  return [{ role: "user", content: `${prompt}\n\nRubrik: ${rubrik}\nFörfattare: ${forfattare}\n\n${underlag}` }];
 }
 
 const poang = (v) => {

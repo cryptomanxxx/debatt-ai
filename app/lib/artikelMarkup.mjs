@@ -5,7 +5,7 @@ import { parseRawAnchors, insertNamedLink } from "./rawAnchors.mjs";
 const INLINE = new Set(["strong", "b", "em", "i", "u", "br"]);
 const BLOCK = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol"]);
 const LIST = new Set(["ul", "ol"]);
-const TAG = /<!--[^]*?-->|<\/?[a-z][a-z0-9:-]*(?:"[^"]*"|'[^']*'|[^"'>])*?>/gi;
+const TAG = /<!--[^]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'>])*?>/iy;
 const SIMPLE_TAG = /^<(\/?)([a-z][a-z0-9]*)(\s*\/?)>$/i;
 const MAX_DEPTH = 32;
 
@@ -55,7 +55,15 @@ export function parseArtikelMarkup(paragraph) {
       continue;
     }
     let last = 0;
-    for (const match of token.value.matchAll(TAG)) {
+    // Sök varje taggstart en gång. Vid en oavslutad tagg får vi
+    // aldrig skanna om samma suffix för varje inre '<'.
+    const starts = /<!--|<\/?[a-z]/gi;
+    let start;
+    while ((start = starts.exec(token.value))) {
+      TAG.lastIndex = start.index;
+      const match = TAG.exec(token.value);
+      if (!match) return original;
+      starts.lastIndex = TAG.lastIndex;
       if (!text(token.value.slice(last, match.index))) return original;
       last = match.index + match[0].length;
       const parsed = SIMPLE_TAG.exec(match[0]);
@@ -102,13 +110,14 @@ export function insertArtikelKallank(tokens, namn, href) {
   return { tokens, found:false };
 }
 
-export function artikelTokensText(tokens) {
+export function artikelTokensText(tokens, { visible = false } = {}) {
   return tokens.map(t => {
     if (t.type === "element") {
       if (t.tag === "br") return "\n";
-      const text = artikelTokensText(t.children);
+      const text = artikelTokensText(t.children, { visible });
       return INLINE.has(t.tag) ? text : text + "\n";
     }
+    if (visible && t.type === "unsafe-anchor") return t.raw;
     return t.type === "text" ? t.value : t.text;
   }).join("");
 }

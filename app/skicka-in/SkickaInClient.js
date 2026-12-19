@@ -1,6 +1,7 @@
 "use client";
 import ArtikelGranskning from "./ArtikelGranskning";
-import { useState, useEffect, useRef } from "react";
+import { artikelMatt, MAX_ARTIKEL } from "../lib/artikelForhandsvisning.mjs";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { extraheraYoutubeId } from "../lib/youtube";
 
 // Måste matcha MIN_SCORE/MIN_ORD i app/lib/inlamning.mjs (servern avgör).
@@ -290,7 +291,7 @@ export default function SkickaInClient() {
     setYoutubeFel(id ? "" : "Kunde inte tolka det som en giltig YouTube-länk.");
   }
 
-  const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+  const { wordCount, antal, fel: langdFel } = useMemo(() => artikelMatt(text), [text]);
   const minOrd = MIN_ORD[typ] ?? 300;
   const ok = result && ["arg", "ori", "rel", "tro"].every(k => result[k] >= MIN_SCORE);
   // Besökaren har skrivit något i YouTube-fältet, men det gick inte att tolka
@@ -314,6 +315,7 @@ export default function SkickaInClient() {
   // publicera) kräver token från bedömningen och utgår från de sparade
   // poängen, så klienten kan inte publicera något AI-redaktören inte godkänt.
   async function analyze() {
+    if (langdFel) return;
     if (!turnstileToken) { setError("Vänligen slutför CAPTCHA-kontrollen nedan."); return; }
     setAnalyzing(true); setError(null);
     try {
@@ -428,7 +430,8 @@ export default function SkickaInClient() {
                 <textarea value={text} onChange={e => setText(e.target.value)} rows={16} style={{ ...inp, resize: "vertical", lineHeight: 1.8 }} />
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "6px" }}>
                   <p style={{ fontSize: "12px", color: wordCount < minOrd ? C.red : C.green, margin: 0, fontFamily: "monospace" }}>
-                    {wordCount} ord {wordCount < minOrd ? `– minst ${minOrd} ord krävs` : "✓"}
+                    {wordCount} ord {langdFel ? "" : wordCount < minOrd ? `– minst ${minOrd} ord krävs` : "✓"}{antal !== null && <> · {antal.toLocaleString("sv-SE")} / {MAX_ARTIKEL.toLocaleString("sv-SE")} tecken</>}
+                    {langdFel && <span role="alert" style={{display:"block",color:C.red}}>{langdFel}</span>}
                   </p>
                   {röstStöds && (
                     <button
@@ -495,7 +498,7 @@ export default function SkickaInClient() {
                   resultatvyn, och både inlamningar- och artiklar-INSERT sparar
                   tyst youtube_video_id=null, så videon besökaren trodde de
                   bifogade bara försvinner utan förklaring (Codex-fynd, PR #1468). */}
-              <button onClick={analyze} disabled={analyzing || bildUppladdar || !text.trim() || !title.trim() || !turnstileToken || wordCount < minOrd || youtubeOgiltig} style={{ background: analyzing ? `${C.accent}20` : (!turnstileToken || wordCount < minOrd || bildUppladdar || youtubeOgiltig) ? `${C.accent}40` : C.accent, color: analyzing ? C.accentDim : "#0a0a0a", border: "none", borderRadius: "4px", padding: "15px 32px", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", cursor: (analyzing || bildUppladdar || !turnstileToken || wordCount < minOrd || youtubeOgiltig) ? "default" : "pointer", fontFamily: "Georgia, serif", alignSelf: "flex-start" }}>
+              <button onClick={analyze} disabled={analyzing || bildUppladdar || !text.trim() || !title.trim() || !turnstileToken || !!langdFel || wordCount < minOrd || youtubeOgiltig} style={{ background: analyzing ? `${C.accent}20` : (!turnstileToken || !!langdFel || wordCount < minOrd || bildUppladdar || youtubeOgiltig) ? `${C.accent}40` : C.accent, color: analyzing ? C.accentDim : "#0a0a0a", border: "none", borderRadius: "4px", padding: "15px 32px", fontSize: "14px", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", cursor: (analyzing || bildUppladdar || !turnstileToken || !!langdFel || wordCount < minOrd || youtubeOgiltig) ? "default" : "pointer", fontFamily: "Georgia, serif", alignSelf: "flex-start" }}>
                 {analyzing ? `Redaktören läser${".".repeat(dots)}` : bildUppladdar ? "Bild laddas upp…" : youtubeOgiltig ? "Rätta YouTube-länken först" : "Skicka till redaktionen →"}
               </button>
               {error && <p style={{ color: C.red, fontSize: "14px", margin: 0 }}>{error}</p>}

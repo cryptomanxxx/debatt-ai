@@ -30,7 +30,7 @@ const HAS_ANCHOR_RE = /<a\s/i;
 // Matchar ett helt <a ...>...</a>-element. Grupp 1 = den råa attributsträngen
 // (kan innehålla href var som helst, i valfri ordning), grupp 2 = den
 // synliga länktexten.
-const ANCHOR_TAG_RE = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+const ANCHOR_TAG_RE = /<a\b([^>]*)>([\s\S]*?)<\/a>/iy;
 
 // Tokeniserar EN attribut-token i taggens attributsträng: ett attributnamn
 // följt av ett valfritt =värde (citerat med " eller ', eller ociterat fram
@@ -93,8 +93,14 @@ export function parseRawAnchors(text) {
   const tokens = [];
   let lastIndex = 0;
   let m;
-  ANCHOR_TAG_RE.lastIndex = 0;
-  while ((m = ANCHOR_TAG_RE.exec(text)) !== null) {
+  const starts = /<a\b/gi;
+  let start;
+  while ((start = starts.exec(text))) {
+    ANCHOR_TAG_RE.lastIndex = start.index;
+    m = ANCHOR_TAG_RE.exec(text);
+    // Saknas '>' eller efterföljande sluttagg kan ingen senare start lyckas.
+    if (!m) break;
+    starts.lastIndex = ANCHOR_TAG_RE.lastIndex;
     if (m.index > lastIndex) tokens.push({ type: "text", value: text.slice(lastIndex, m.index) });
     const attrs = m[1] || "";
     const linkText = m[2];

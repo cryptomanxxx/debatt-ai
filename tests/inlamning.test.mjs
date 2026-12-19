@@ -65,3 +65,31 @@ test("artikelraden byggs ur sparade fält, nyhetsmarkör bara för människors n
   assert.equal(artikelradFranInlamning({ ...inl, kategori: "Debatt" }).nyhetskalla, null);
   assert.equal(artikelradFranInlamning({ ...inl, kalla: "ai" }).nyhetskalla, null);
 });
+
+test("50 000 synliga tecken genom analys och publicering", () => {
+  const bas = { typ: "debattartikel", rubrik: "R", forfattare: "A" };
+  const body = "ord ".repeat(300).padEnd(49999, "ä") + "🤖";
+  const artikel = "<p><strong>" + body + "</strong></p>";
+  const { data } = valideraInlamning({ ...bas, artikel });
+  assert.equal(artikelradFranInlamning(data).artikel, artikel);
+  assert.ok(byggBedomningsMeddelanden(data)[0].content.endsWith(body));
+  for (const extra of [body + "x", "<p>" + body + "x</p>", "<p> </p>".repeat(400), "<b>ord</b>".repeat(300), "a".repeat(150001)]) {
+    assert.ok(valideraInlamning({ ...bas, artikel: extra }).fel);
+  }
+  assert.ok(valideraInlamning({ ...bas, artikel: "<p>ord</p>".repeat(300) }).data);
+});
+
+test("Avvisade länkar räknas och bedöms som synlig råtext", () => {
+  const bas = { typ: "debattartikel", rubrik: "R", forfattare: "A" };
+  const make = n => text(300) + ' <strong><a href="' + "x".repeat(n) + '">ord</a></strong>';
+  assert.ok(valideraInlamning({ ...bas, artikel: make(60000) }).fel);
+  const { data } = valideraInlamning({ ...bas, artikel: make(15000) });
+  assert.ok(byggBedomningsMeddelanden(data)[0].content.includes("x".repeat(15000)));
+});
+
+test("Oavslutad markup nära rågränsen hanteras som text", () => {
+  for (const start of ["<p", "<a ", "<a >", "<!--"]) {
+    const artikel = start.repeat(Math.floor(149998 / start.length));
+    assert.match(valideraInlamning({ typ:"debattartikel", rubrik:"R", forfattare:"A", artikel }).fel, /för lång/);
+  }
+});
