@@ -12,7 +12,7 @@ const grants = [
   { subject: "owner", clientId: "robot-client", repos: [ROBOT], scopes: ["research:submit","research:publish"] },
   { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], scopes: ["research:submit"] },
 ];
-const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
   RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
   RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -143,4 +143,35 @@ test("nonapproved draft cannot produce receipt; preview-only identity cannot pub
   const limited = await tool("publish_article",{repo:ROBOT,godkannande:"bad"},{bearer:await token({scope:"research:submit"})});
   assert.equal(limited.calls.length,0);
   assert.ok(limited.result.error || limited.result.result.isError);
+});
+
+test("read-only pilot independently blocks every write tool even with signed write scopes and grants", async () => {
+  const pilotGrants = [
+    { ...grants[0], scopes: ["research:read","research:submit","research:publish"] },
+    { ...grants[1], scopes: ["research:read"] },
+  ];
+  const pilotEnv = { ...env, RESEARCH_MCP_WRITES_ENABLED: undefined, RESEARCH_MCP_GRANTS: JSON.stringify(pilotGrants) };
+  delete pilotEnv.RESEARCH_AGENT_API_KEYS;
+  assert.deepEqual(protectedResource(readMcpConfig(pilotEnv)).scopes_supported,["research:read"]);
+  for (const [clientId, expected] of [["robot-client",ROBOT],["astronomy-client",ASTRO]]) {
+    const bearer = await token({client_id:clientId,scope:"research:read research:submit research:publish"});
+    const f = fixture();
+    const opts = {env:pilotEnv,bearer,fixture:f};
+    const init = await rpc("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"pilot",version:"1"}},opts);
+    assert.equal(init.response.status,200);
+    const list = await rpc("tools/list",{},opts);
+    assert.deepEqual(list.result.result.tools.map(t=>t.name),["list_research_agents"]);
+    const agents = await tool("list_research_agents",{},opts);
+    assert.deepEqual(content(agents),{agents:content(agents).agents.filter(a=>a.repo===expected),scopes:["research:read"]});
+    assert.equal(content(agents).agents.length,1);
+    for (const [name,args] of [["preview_article",previewArgs],["publish_article",{repo:expected,godkannande:"bad"}]]) {
+      const result = await tool(name,args,opts);
+      assert.ok(result.result.error || result.result.result.isError);
+    }
+    assert.equal(f.calls.length,0);
+  }
+  assert.equal((await rpc("tools/list",{}, {env:pilotEnv,bearer:await token({scope:"research:submit research:publish"})})).response.status,403);
+  const readonlyGrant = await rpc("tools/list",{}, {env:{...pilotEnv,RESEARCH_MCP_WRITES_ENABLED:"true"},bearer:await token({client_id:"astronomy-client",scope:"research:read research:submit research:publish"})});
+  assert.deepEqual(readonlyGrant.result.result.tools.map(t=>t.name),["list_research_agents"]);
+  assert.deepEqual(protectedResource(readMcpConfig(env)).scopes_supported,["research:read","research:submit","research:publish"]);
 });

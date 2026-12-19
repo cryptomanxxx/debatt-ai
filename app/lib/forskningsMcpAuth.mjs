@@ -3,7 +3,7 @@ import { forskningsagentForRepo } from "./forskningsagenter.mjs";
 
 export const RESOURCE = "https://www.debatt-ai.se/api/mcp";
 export const METADATA = "https://www.debatt-ai.se/.well-known/oauth-protected-resource/api/mcp";
-export const SCOPES = ["research:submit", "research:publish"];
+export const SCOPES = ["research:read", "research:submit", "research:publish"];
 const ALGORITHMS = ["RS256", "ES256"];
 let cachedJwks;
 let cachedUrl;
@@ -36,12 +36,14 @@ export function readMcpConfig(env = process.env) {
     if (seen.has(id)) return null;
     seen.add(id);
   }
-  return { issuer, jwks, grants };
+  // Independent opt-in for every write tool; connecting OAuth alone cannot enable writes.
+  const allowedScopes = env.RESEARCH_MCP_WRITES_ENABLED === "true" ? SCOPES : ["research:read"];
+  return { issuer, jwks, grants, allowedScopes };
 }
 
 export function protectedResource(config) {
   return { resource: RESOURCE, authorization_servers: [config.issuer],
-    bearer_methods_supported: ["header"], scopes_supported: SCOPES,
+    bearer_methods_supported: ["header"], scopes_supported: config.allowedScopes,
     resource_name: "Debatt-AI research publishing" };
 }
 
@@ -76,7 +78,7 @@ export async function authorizeMcp(request, config, keyResolver) {
   const grant = config.grants.find(g => g.subject === payload.sub && g.clientId === payload.client_id);
   if (!grant) return { status: 403 };
   const requested = new Set(payload.scope.split(/\s+/));
-  const scopes = grant.scopes.filter(s => requested.has(s));
+  const scopes = grant.scopes.filter(s => config.allowedScopes.includes(s) && requested.has(s));
   if (!scopes.length) return { status: 403 };
   return { repos: [...new Set(grant.repos)], scopes };
 }
