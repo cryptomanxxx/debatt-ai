@@ -1,5 +1,6 @@
 // Delad presentationsmodell för lässidan, mänsklig förhandsgranskning och
 // agent-API. Ingen HTML injiceras: tillåten markup blir React-element.
+import { simulationId, simulationCandidate, simulationLabel } from "./artikelSimulering.mjs";
 import { parseArtikelMarkup, insertArtikelKallank, artikelTokensText } from "./artikelMarkup.mjs";
 
 export function artikelKalla(artikel) {
@@ -13,7 +14,10 @@ export function artikelKalla(artikel) {
 export function artikelStycken(text, kalla = null) {
   // Behåll befintliga styckeindex: sparade argumentröster hör till dem.
   const paragraphs = (text || "").split("\n\n").filter(Boolean);
-  const tokensPerStycke = paragraphs.map(parseArtikelMarkup);
+  const tokensPerStycke = paragraphs.map(p => {
+    const id = simulationId(p);
+    return id ? [{type:"simulation", id, text:simulationLabel(id)}] : parseArtikelMarkup(p);
+  });
   let matchIndex = -1;
   if (kalla?.namn && /^https?:\/\//i.test(kalla?.url || "")) {
     for (let i = 0; i < tokensPerStycke.length; i++) {
@@ -60,7 +64,7 @@ export function artikelForhandsvisning(artikel) {
     artikel,
     stycken: stycken.tokensPerStycke,
     kallank: kalla && stycken.matchIndex === -1 ? kalla : null,
-    varningar: formatVarningar(stycken.tokensPerStycke),
+    varningar: [...formatVarningar(stycken.tokensPerStycke), ...stycken.paragraphs.flatMap(p => simulationCandidate(p) && !simulationId(p) ? ["Okänd eller felaktig simuleringsmarkör. Använd ett fristående stycke [[simulation:RE-001]] till [[simulation:RE-015]]."] : [])],
     // Behåll API-fältet bakåtkompatibelt. Stödd markup behöver inte skrivas om.
     formateringsforslag: null,
   };
