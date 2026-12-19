@@ -67,6 +67,16 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Residual effective privileges: rollback entire phase';
   END IF;
+  -- Table privilege checks miss column-only grants inherited through another
+  -- role. Check effective privileges after the revocations, not just ACL entries.
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','f')
+      AND has_any_column_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+  ) THEN
+    RAISE EXCEPTION 'Residual effective column privileges: rollback entire phase';
+  END IF;
   -- Every existing runtime entitlement must be identical except anon TRUNCATE.
   IF EXISTS (
     (SELECT object_id,kind,schema_name,object_name,role_name,privilege,allowed

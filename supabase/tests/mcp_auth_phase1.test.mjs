@@ -24,6 +24,7 @@ async function rights(db){
   return (await db.query(`select
     has_table_privilege('authenticated','public.articles','SELECT') auth_read,
     has_sequence_privilege('authenticated','public.articles_id_seq','USAGE') auth_seq,
+    has_any_column_privilege('authenticated','public.articles','SELECT,INSERT,UPDATE,REFERENCES') auth_columns,
     has_table_privilege('anon','public.articles','SELECT') anon_read,
     has_table_privilege('anon','public.articles','TRUNCATE') anon_truncate,
     has_table_privilege('service_role','public.articles','INSERT') service_insert,
@@ -35,7 +36,7 @@ async function rights(db){
 test('phase removes public table and sequence privileges while preserving runtime roles and data; rerun safe',async()=>{
   const db=await fixture();try {
     await db.exec(sql);
-    const expected={auth_read:false,auth_seq:false,anon_read:true,anon_truncate:false,service_insert:true,service_private:true,storage_unchanged:true,function_unchanged:true};
+    const expected={auth_read:false,auth_seq:false,auth_columns:false,anon_read:true,anon_truncate:false,service_insert:true,service_private:true,storage_unchanged:true,function_unchanged:true};
     assert.deepEqual(await rights(db),expected);
     assert.deepEqual((await db.query('select title from public.articles')).rows,[{title:'preserve'}]);
     await db.exec(sql);assert.deepEqual(await rights(db),expected);
@@ -46,6 +47,8 @@ for (const [label,setup,error] of [
   ['existing OAuth client','insert into auth.oauth_clients values (1)',/Existing Auth users/],
   ['role inheritance','grant authenticated to anon',/inherit authenticated/],
   ['column grant','grant update(title) on public.articles to authenticated',/column grant/],
+  ['inherited column SELECT grant','create role column_reader; grant column_reader to authenticated; grant select(title) on public.articles to column_reader',/Residual effective column privileges/],
+  ['inherited column UPDATE grant','create role column_writer; grant column_writer to authenticated; grant update(title) on public.articles to column_writer',/Residual effective column privileges/],
   ['residual PUBLIC grant','grant select on public.articles to public',/Residual effective privileges/]
 ]) test('rollback on '+label,async()=>{
   const db=await fixture();try {

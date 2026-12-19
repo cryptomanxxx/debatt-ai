@@ -8,7 +8,7 @@ Debatt-AI:s användartrafik använder anon och servertrafik service_role. Innan 
 
 ## Driftprocedur (manuell; kör inte i CI)
 
-1. Efter PR-granskning och separat operatörsbeslut: kontrollera rätt produktionsprojekt, att Auth inte används och att ingen annan schemaändring eller OAuth-aktivering pågår. Kontrollera rollarv, befintliga klienter och kolumnbehörigheter.
+1. Efter PR-granskning och separat operatörsbeslut: kontrollera rätt produktionsprojekt, att Auth inte används och att ingen annan schemaändring eller OAuth-aktivering pågår. Kontrollera rollarv, befintliga klienter och kolumnbehörigheter (inklusive ärvda rättigheter).
 2. Spara exakt återställningsunderlag privat före ändringen. Kör följande skrivskyddade SELECT som tabellernas ägare. Underlaget återskapar endast de direkta rättigheter som etapp 1 tar bort; granska grantor, owner och grant option. Använd aldrig en generell GRANT ALL för återställning. Om grantor inte är aktuell ägare eller om en grant är beroende av annan roll, utred innan drift.
 
 ```sql
@@ -31,7 +31,7 @@ order by 1,2,3;
 ```
 
 3. Kör hela `supabase/supabase_mcp_auth_phase1_MANUELL.sql` som ett sammanhängande script i SQL Editor, aldrig delar av scriptet. Vid avbrott, låstimeout eller verifieringsfel ska transaktionen återställas. Kontrollera commitstatus och behörigheterna igen, kör inte om blint.
-4. Verifiera att authenticated saknar effektiva public tabell-/sekvensrättigheter, anon inte har TRUNCATE och övriga anon/service_role-rättigheter är oförändrade. Kontrollera att webb, artikelläsning och admininloggning fungerar; använd befintliga godkända testflöden för skrivning, publicera inte provartiklar. Kör Supabase Security Advisor. Vid regression: stoppa och återställ endast verifierade berörda grants från det privata underlaget, efter ny kontroll av eventuella samtidiga ändringar.
+4. Verifiera att authenticated saknar effektiva public tabell-, kolumn- och sekvensrättigheter, anon inte har TRUNCATE och övriga anon/service_role-rättigheter är oförändrade. Kontrollera att webb, artikelläsning och admininloggning fungerar; använd befintliga godkända testflöden för skrivning, publicera inte provartiklar. Kör Supabase Security Advisor. Vid regression: stoppa och återställ endast verifierade berörda grants från det privata underlaget, efter ny kontroll av eventuella samtidiga ändringar.
 5. Vid ny tabell eller schemaändring upprepa granskningen före OAuth-aktivering: befintliga default privileges kan fortfarande ge framtida tabeller rättigheter. Den här etappen ändrar **inte** default privileges, PUBLIC-funktionsgrants, andra schemas eller storage/realtime. Etapp 2 behöver hantera åtkomst till anropbara funktioner och framtida grants, därefter granska exponerade schemas och verifiera OAuth-resource binding / JWT. Aktivera inte MCP förrän återstående spärrar är verifierade.
 
 ## Isolerat regressionstest
