@@ -90,12 +90,21 @@ export function parseArtikelMarkup(paragraph) {
         if (selfClosing || tag === "br" || current().tag !== tag) return original;
         // React kräver explicit tbody även för tabeller med bara tr.
         if (tag === "table") {
-          const children = current().children;
-          const rows = children.filter(t => t.tag === "tr");
-          if (rows.length) {
-            if (rows.length !== children.length) return original;
-            current().children = [{ type:"element", tag:"tbody", children:rows }];
+          const sections = [];
+          let body = null;
+          for (const child of current().children) {
+            if (child.tag !== "tr") {
+              sections.push(child);
+              body = null;
+              continue;
+            }
+            if (!body) {
+              body = { type:"element", tag:"tbody", children:[] };
+              sections.push(body);
+            }
+            body.children.push(child);
           }
+          current().children = sections;
         }
         stack.pop();
         continue;
