@@ -1,4 +1,5 @@
 "use client";
+import { MAX_BILDER } from "../lib/artikelBilder.mjs";
 import ArtikelGranskning from "./ArtikelGranskning";
 import { artikelMatt, MAX_ARTIKEL } from "../lib/artikelForhandsvisning.mjs";
 import { useMemo, useState, useEffect, useRef } from "react";
@@ -110,10 +111,7 @@ export default function SkickaInClient() {
   const [röstFel, setRöstFel] = useState("");
   const [röstStöds, setRöstStöds] = useState(true);
   const recognitionRef = useRef(null);
-  const [bildForhandsvisning, setBildForhandsvisning] = useState(null);
-  const [bildUrl, setBildUrl] = useState(null);
-  const [bildToken, setBildToken] = useState(null);
-  const [bildFotograf, setBildFotograf] = useState("");
+  const [bilder, setBilder] = useState([]);
   const [bildUppladdar, setBildUppladdar] = useState(false);
   const [bildFel, setBildFel] = useState("");
   const [youtubeInput, setYoutubeInput] = useState("");
@@ -208,70 +206,45 @@ export default function SkickaInClient() {
   }
 
   async function valjBild(e) {
-    const fil = e.target.files?.[0];
-    e.target.value = ""; // tillåt att välja samma fil igen senare
-    if (!fil) return;
+    const filer = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!filer.length || bildUppladdar || analyzing) return;
+    if (bilder.length + filer.length > MAX_BILDER) return setBildFel("Välj högst " + (MAX_BILDER-bilder.length) + " bilder till.");
+    if (filer.some(f=>!BILD_TYPER.includes(f.type) || f.size>BILD_MAX_BYTES)) {
+      return setBildFel("Välj JPG, PNG eller WEBP, högst 5 MB per bild.");
+    }
     setBildFel("");
-    if (!BILD_TYPER.includes(fil.type)) {
-      setBildFel("Bilden måste vara JPG, PNG eller WEBP.");
-      return;
-    }
-    if (fil.size > BILD_MAX_BYTES) {
-      setBildFel("Bilden är för stor (max 5 MB).");
-      return;
-    }
-    // En redan uppladdad bild som ersätts med en ny annars blir permanent
-    // föräldralös i Storage — ta bort den direkt istället för att bara
-    // förlita sig på cleanup_lasarbilder.py.
-    const tidigareUrl = bildUrl;
-    const tidigareToken = bildToken;
-    setBildForhandsvisning(URL.createObjectURL(fil));
-    setBildUrl(null);
-    setBildToken(null);
     setBildUppladdar(true);
-    try {
-      const form = new FormData();
-      form.append("bild", fil);
-      const res = await fetch("/api/skicka-in/bild", { method: "POST", body: form });
-      const data = await res.json().catch(() => ({}));
-      // Kräv BÅDE url och token — ett svar med bara url (t.ex. om servern
-      // någon gång skulle sluta returnera token) hade lämnat oss utan sätt
-      // att radera bilden igen, och ett token utan url är meningslöst.
-      if (!res.ok || !data.url || !data.token) {
-        throw new Error(data.fel || "Uppladdningen misslyckades.");
+    const fel = [];
+    for (const fil of filer) {
+      try {
+        const form = new FormData();
+        form.append("bild", fil);
+        const res = await fetch("/api/skicka-in/bild", { method:"POST", body:form });
+        const data = await res.json();
+        if (!res.ok || !data.url || !data.token) throw new Error(data.fel || "Uppladdningen misslyckades.");
+        setBilder(lista=>[...lista,{url:data.url,token:data.token,kredit:"",alt:""}]);
+      } catch (err) {
+        fel.push(fil.name + ": " + err.message);
       }
-      setBildUrl(data.url);
-      setBildToken(data.token);
-      raderaUppladdadBild(tidigareUrl, tidigareToken);
-    } catch (err) {
-      setBildFel(err.message || "Uppladdningen misslyckades. Försök igen.");
-      setBildForhandsvisning(null);
-    } finally {
-      setBildUppladdar(false);
     }
+    setBildFel(fel.join(" "));
+    setBildUppladdar(false);
   }
 
-  // Klientstate-nollställning UTAN att radera i Storage — används av reset()
-  // efter en lyckad publicering (bilden är då redan kopplad till artikeln,
-  // radering hade förstört den publicerade bilden) eller vid "revidera och
-  // skicka in igen" (bilden är redan sparad på den befintliga inlamningar-
-  // raden). Skiljer sig medvetet från taBortBild() nedan.
+  function andraBild(bild, patch) {
+    setBilder(lista=>lista.map(b=>b.url===bild.url ? {...b,...patch} : b));
+  }
+
   function nollstallBildState() {
-    setBildForhandsvisning(null);
-    setBildUrl(null);
-    setBildToken(null);
-    setBildFotograf("");
+    setBilder([]);
     setBildFel("");
   }
 
-  // Den explicita "✕ Ta bort"-knappen — bara synlig innan artikeln skickats
-  // in (view === "form"), så bilden kan aldrig redan vara kopplad till en
-  // inlamningar-/artiklar-rad här. Tar bort den faktiskt ur Storage.
-  function taBortBild() {
-    const urlAttRadera = bildUrl;
-    const tokenAttRadera = bildToken;
-    nollstallBildState();
-    raderaUppladdadBild(urlAttRadera, tokenAttRadera);
+  function taBortBild(bild) {
+    setBilder(lista=>lista.filter(b=>b.url!==bild.url));
+    setBildFel("");
+    raderaUppladdadBild(bild.url, bild.token);
   }
 
   // Ren klientside-validering — inget att ladda upp, bara en länk. Visar
@@ -324,8 +297,9 @@ export default function SkickaInClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           typ, rubrik: title, forfattare: author, artikel: text,
-          bild_url: bildUrl || null,
-          bild_fotograf: bildFotograf.trim() || null,
+          bild_url: bilder[0]?.url || null,
+          bild_fotograf: bilder[0]?.kredit.trim() || null,
+          galleri: bilder.slice(1).map(({url,kredit,alt})=>({url,kredit,alt})),
           youtube_video_id: youtubeId || null,
           turnstileToken,
         }),
@@ -445,31 +419,31 @@ export default function SkickaInClient() {
                 </div>
               </div>
               <div>
-                <Lbl>Bild (valfritt)</Lbl>
-                {bildForhandsvisning ? (
-                  <div style={{ position: "relative", display: "inline-block" }}>
-                    <img src={bildForhandsvisning} alt="" style={{ maxWidth: "260px", maxHeight: "160px", borderRadius: "4px", display: "block", opacity: bildUppladdar ? 0.5 : 1 }} />
-                    {bildUppladdar && (
-                      <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: C.text, fontSize: "12px", background: "#00000040" }}>Laddar upp…</span>
-                    )}
-                    {!bildUppladdar && bildUrl && (
-                      <button type="button" onClick={taBortBild} style={{ position: "absolute", top: "6px", right: "6px", background: "#000000a0", border: "none", color: C.text, borderRadius: "4px", padding: "4px 8px", fontSize: "12px", cursor: "pointer" }}>✕ Ta bort</button>
-                    )}
-                  </div>
-                ) : (
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: "7px", background: "none", border: `1px solid ${C.border}`, color: C.textMuted, borderRadius: "4px", padding: "10px 16px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
-                    📷 Bifoga en bild
-                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={valjBild} style={{ display: "none" }} />
-                  </label>
-                )}
-                {bildFel && <p style={{ color: C.red, fontSize: "12px", margin: "8px 0 0 0" }}>{bildFel}</p>}
-                {bildUrl && (
-                  <div style={{ marginTop: "10px", maxWidth: "400px" }}>
-                    <Lbl>Bildkredit (valfritt)</Lbl>
-                    <input value={bildFotograf} onChange={e => setBildFotograf(e.target.value)} placeholder="T.ex. eget foto, AI-genererad, källa …" style={inp} />
-                  </div>
-                )}
-                <p style={{ fontSize: "12px", color: C.textMuted, margin: "6px 0 0 0" }}>JPG, PNG eller WEBP, max 5 MB. Visas som omslagsbild ovanför artikeltexten.</p>
+                <Lbl>Bilder (valfritt) · {bilder.length}/{MAX_BILDER}</Lbl>
+                <fieldset disabled={analyzing || bildUppladdar} style={{padding:0,border:0,margin:0,minWidth:0}}>
+                  {bilder.map((bild,i) => (
+                    <div key={bild.url} style={{marginBottom:16}}>
+                      <img src={bild.url} alt={i ? "Bild " + (i+1) : "Omslagsbild"} style={{maxWidth:"100%",maxHeight:160,display:"block",borderRadius:6}} />
+                      <div style={{display:"flex",gap:12,alignItems:"center",margin:"8px 0"}}>
+                        {i === 0 ? <strong>Omslagsbild</strong> :
+                          <button type="button" onClick={()=>setBilder([bild,...bilder.filter(b=>b!==bild)])}>Gör till omslag</button>}
+                        <button type="button" onClick={()=>taBortBild(bild)}>Ta bort bild {i+1}</button>
+                      </div>
+                      <label>Bildkredit (valfritt)
+                        <input style={inp} maxLength={200} value={bild.kredit} onChange={e=>andraBild(bild,{kredit:e.target.value})} />
+                      </label>
+                      {i > 0 && <label>Bildbeskrivning (valfritt)
+                        <input style={inp} maxLength={300} value={bild.alt} onChange={e=>andraBild(bild,{alt:e.target.value})} />
+                      </label>}
+                    </div>
+                  ))}
+                  {bilder.length < MAX_BILDER && <label style={{display:"block",padding:12,border:"1px dashed #888",cursor:"pointer"}}>
+                    {bildUppladdar ? "Laddar upp…" : "Bifoga en eller flera bilder"}
+                    <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={valjBild} style={{display:"block",maxWidth:"100%",marginTop:8}} />
+                  </label>}
+                </fieldset>
+                {bildFel && <p role="alert" style={{color:C.red}}>{bildFel}</p>}
+                <p style={{fontSize:12,color:C.textMuted}}>JPG, PNG eller WEBP, max 5 MB per bild. Första bilden blir omslag. Övriga visas i ett galleri.</p>
               </div>
               <div>
                 <Lbl>{typ === "filmrecension" ? "YouTube-video (rekommenderas för filmrecensioner)" : "YouTube-video (valfritt)"}</Lbl>
