@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import AgentAvatar from "./AgentAvatar";
+import ForskningsagentProfil from "./ForskningsagentProfil";
+import { forskningsagent } from "../../lib/forskningsagenter.mjs";
 import AgentFragaForm from "./AgentFragaForm";
 import AmnesPrenumerant from "../../artikel/[id]/AmnesPrenumerant";
 import { getAgentMood } from "../../lib/sinnesstamning";
@@ -252,12 +254,12 @@ function sbHeaders() {
   return { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
 }
 
-async function getAgentArtiklar(namn) {
+async function getAgentArtiklar(namn, forskningsprofil = false) {
   const res = await fetch(
     `${SB_URL}/rest/v1/artiklar?forfattare=eq.${encodeURIComponent(namn)}&kalla=eq.ai&order=skapad.desc&limit=100&select=id,rubrik,skapad,kategori,taggar,arg,ori,rel,tro`,
     { headers: sbHeaders(), cache: "no-store" }
   );
-  if (!res.ok) return [];
+  if (!res.ok) return forskningsprofil ? null : [];
   return res.json();
 }
 
@@ -460,6 +462,15 @@ async function getAgentKi(namn) {
 export async function generateMetadata({ params }) {
   const { namn: rawNamn } = await params;
   const namn = decodeURIComponent(rawNamn);
+  const forskning = forskningsagent(namn);
+  if (forskning) {
+    const title = `${forskning.namn} – DEBATT-AI`;
+    return { title, description: forskning.bio, openGraph: {
+      title, description: forskning.bio, siteName: "DEBATT-AI",
+      url: `https://www.debatt-ai.se/agent/${encodeURIComponent(namn)}`,
+      images: [`https://www.debatt-ai.se${forskning.avatar}`],
+    } };
+  }
   const profil = AGENTPROFILER[namn];
   if (!profil) return { title: "Agent hittades inte – DEBATT-AI" };
   return {
@@ -484,6 +495,11 @@ const C = {
 export default async function AgentPage({ params }) {
   const { namn: rawNamn } = await params;
   const namn = decodeURIComponent(rawNamn);
+  const forskning = forskningsagent(namn);
+  if (forskning) {
+    const data = await getAgentArtiklar(namn, true).catch(() => null);
+    return <ForskningsagentProfil profil={forskning} artiklar={Array.isArray(data) ? data : null} />;
+  }
   const profil = AGENTPROFILER[namn];
   if (namn === "Statskassa") redirect("/staten");
   if (!profil) notFound();

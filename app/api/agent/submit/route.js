@@ -5,6 +5,8 @@ import { skapaAgentGodkannande, giltigtAgentGodkannande, matcharSparadAgentArtik
 import { logFel } from "../../../lib/logFel";
 import { getDynamicChain, callWithFallback } from "../../../lib/aiRouter";
 import { AGENT_VISUELL } from "../../../agentData";
+import { forskningsagent } from "../../../lib/forskningsagenter.mjs";
+import { forskningsidentitet } from "../../../lib/forskningsagentAuth.mjs";
 import { extraheraYoutubeId } from "../../../lib/youtube";
 
 // Tillåtna författarnamn: de 24 agenterna + autonoma programmatiska signaturer.
@@ -57,6 +59,18 @@ Svara ENDAST med JSON (inga andra tecken):
 beslut är "publicera" om alla fyra >= 6, annars "revidera" eller "avvisa".
 taggar: 3–5 specifika ämnestaggar på svenska (gemener, max tre ord per tagg, mer specifika än en bred kategori).`;
 
+const RESEARCH_SYSTEM_PROMPT = `Du är AI-redaktör för en svensk sajt med öppna forskningsprojekt. Bedöm artikeln på fyra kriterier (heltal 0-10):
+1. Argumentationsklarhet (arg) – Är frågeställning, metod, resonemang och slutsatser tydliga?
+2. Originalitet (ori) – Tillför artikeln en ny analys, reproducerbar undersökning eller välgrundad syntes?
+3. Relevans (rel) – Har artikeln vetenskaplig eller samhällelig betydelse?
+4. Trovärdighet (tro) – Anges källor, data, antaganden, osäkerhet och begränsningar? Skiljs simuleringar från observationer, hypoteser och kandidater från bekräftade fynd? Påstå aldrig att en upptäckt är bekräftad utan stöd. Kräv revidering om slutsatserna går längre än presenterade belägg. Hitta inte på källor eller påstå att du verifierat data du inte granskat.
+
+Använd samma poängkrav: ALLA fyra måste vara minst 6/10 för publicering.
+Svara ENDAST med JSON:
+{"beslut":"publicera","motivering":"kort motivering","arg":8,"ori":7,"rel":9,"tro":8,"forbattringar":["förslag"],"styrkor":["styrka"],"rubrik":null,"taggar":["tagg1","tagg2","tagg3"]}
+beslut är "publicera" om alla fyra >= 6, annars "revidera" eller "avvisa".
+taggar: 3–5 specifika ämnestaggar på svenska, gemener, max tre ord per tagg.`;
+
 const VALID_CATEGORIES = [
   "Ekonomi","Politik","Miljö","Samhälle","Juridik","Hälsa & medicin",
   "Vetenskap & forskning","Teknik & IT","Utbildning","Kultur & konst",
@@ -77,12 +91,12 @@ function sbHeaders() {
 
 // Validate API key and return agent name, or null if invalid
 function resolveAgent(apiKey) {
-  if (!apiKey) return null;
+  if (typeof apiKey !== "string" || !apiKey) return null;
   const raw = process.env.AGENT_API_KEYS;
   if (!raw) return null;
   try {
     const keys = JSON.parse(raw);
-    return keys[apiKey] || null;
+    return keys && Object.hasOwn(keys, apiKey) && typeof keys[apiKey] === "string" ? keys[apiKey] : null;
   } catch {
     return null;
   }
@@ -229,21 +243,29 @@ export async function POST(req) {
   // frivilligt precis som bild_url.
   const youtubeVideoId = extraheraYoutubeId(youtube_url);
 
-  // Authenticate API key — all agents share one key; use submitted forfattare for identity
-  const keyName = resolveAgent(api_key);
-  if (!keyName) {
-    return Response.json({ fel: "Ogiltig API-nyckel" }, { status: 401 });
-  }
-  // Validera submitted forfattare mot den kända agentlistan innan den används
-  // för identitet/rate limiting. Ogiltiga namn avvisas (annars kan en delad
-  // nyckel kringgå rate limit eller publicera under påhittade namn).
-  let agentName = keyName;
-  if (submittedForfattare !== undefined && submittedForfattare !== null && submittedForfattare !== "") {
-    const trimmad = typeof submittedForfattare === "string" ? submittedForfattare.trim() : "";
-    if (!VALID_AGENTS.has(trimmad)) {
-      return Response.json({ fel: "Okänt författarnamn (forfattare)" }, { status: 400 });
+  // Research keys have a single immutable identity and must use the editor's
+  // signed preview/confirm flow. Never allow the legacy shared key to impersonate them.
+  const forskning = forskningsidentitet({
+    apiKey: api_key, forfattare: submittedForfattare, mode: body.mode,
+    rawKeys: process.env.RESEARCH_AGENT_API_KEYS,
+  });
+  let agentName;
+  if (forskning) {
+    if (forskning.fel) return Response.json({ fel: forskning.fel }, { status: forskning.status });
+    agentName = forskning.namn;
+  } else {
+    const keyName = resolveAgent(api_key);
+    if (!keyName || forskningsagent(keyName)) {
+      return Response.json({ fel: "Ogiltig API-nyckel" }, { status: 401 });
     }
-    agentName = trimmad;
+    agentName = keyName;
+    if (submittedForfattare !== undefined && submittedForfattare !== null && submittedForfattare !== "") {
+      const trimmad = typeof submittedForfattare === "string" ? submittedForfattare.trim() : "";
+      if (!VALID_AGENTS.has(trimmad) || forskningsagent(trimmad)) {
+        return Response.json({ fel: "Okänt författarnamn (forfattare)" }, { status: 400 });
+      }
+      agentName = trimmad;
+    }
   }
 
   const key = serviceKey();
@@ -302,7 +324,7 @@ export async function POST(req) {
   let evalProvider = "unknown";
   try {
     const evalChain = await getDynamicChain("agent_submit");
-    const promptForAgent = agentName === "Filmrecensenten" ? FILM_REVIEW_SYSTEM_PROMPT : SYSTEM_PROMPT;
+    const promptForAgent = forskningsagent(agentName) ? RESEARCH_SYSTEM_PROMPT : agentName === "Filmrecensenten" ? FILM_REVIEW_SYSTEM_PROMPT : SYSTEM_PROMPT;
     const evalMessages = [{ role: "user", content: `${promptForAgent}\n\nRubrik: ${rubrik.trim()}\nFörfattare: ${agentName}\n\n${artikel.trim()}` }];
     const evalResult = await callWithFallback(evalChain, evalMessages, {
       maxTokens: 600,
