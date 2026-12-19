@@ -140,3 +140,19 @@ test("Tabeller visas med rubriker, belopp och inline-format", () => {
     assert.equal(artikelStycken(bad).tokensPerStycke[0][0].type,"text");
   }
 });
+
+test("Tabellrubrik och sektioner bevaras runt direkta rader", () => {
+  const caption = "<caption>Kostnader</caption>";
+  const rows = "<tr><td>25 kr</td></tr>";
+  for (const extended of [false, true]) {
+    const head = extended ? "<thead><tr><th>Pris</th></tr></thead>" : "";
+    const foot = extended ? "<tfoot><tr><td>Summa</td></tr></tfoot>" : "";
+    const artikel = "<table>" + caption + head + rows.repeat(2) + foot + "</table>";
+    const preview = artikelForhandsvisning({...row, artikel});
+    const parts = preview.stycken[0][0].children;
+    assert.deepEqual(parts.map(t=>t.tag), extended ? ["caption","thead","tbody","tfoot"] : ["caption","tbody"]);
+    assert.equal(parts.find(t=>t.tag==="tbody").children.length, 2);
+    assert.ok(artikelUpplasning(artikel).startsWith("Kostnader"));
+    assert.deepEqual(preview.varningar, []);
+  }
+});
