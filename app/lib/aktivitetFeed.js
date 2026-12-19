@@ -174,8 +174,8 @@ export async function hamtaAktivitetHandelser({ limit = 8, requireComplete = fal
       typ: erReplik ? "replik" : a.kalla === "ai" ? "artikel-ai" : "artikel-human",
       ikon: erReplik ? "💬" : a.kalla === "ai" ? "🤖" : "✍️",
       text: erReplik
-        ? `${a.forfattare} svarade: "${a.rubrik?.replace(/^(Replik: )+/, "").slice(0, 60)}"`
-        : `${a.kalla === "ai" ? "Agent " : ""}${a.forfattare} publicerade: "${(a.rubrik || "").slice(0, 60)}"`,
+        ? `${a.forfattare} svarade: "${(a.rubrik || "").replace(/^(Replik: )+/, "")}"`
+        : `${a.kalla === "ai" ? "Agent " : ""}${a.forfattare} publicerade: "${a.rubrik || ""}"`,
       href: `/artikel/${a.id}`,
       skapad: a.skapad,
       farg: erReplik ? "#4ade80" : a.kalla === "ai" ? "#4a9eff" : "#f8fafc",

@@ -33,7 +33,7 @@ function HandelseRad({ item }) {
       onMouseLeave={e => e.currentTarget.style.background = "transparent"}
     >
       <span style={{ fontSize: "15px", flexShrink: 0, marginTop: "1px" }}>{item.ikon}</span>
-      <span style={{ fontSize: "13px", color: "#999", lineHeight: 1.55, flex: 1, minWidth: 0 }}>
+      <span style={{ fontSize: "13px", color: "#999", lineHeight: 1.55, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         <span style={{ color: item.farg, fontWeight: 600 }}>{item.text.split(":")[0]}</span>
         {item.text.includes(":") && <span>: {item.text.slice(item.text.indexOf(":") + 1)}</span>}
       </span>

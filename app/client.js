@@ -1,6 +1,8 @@
 "use client";
+
 import ArtikelGranskning from "./skicka-in/ArtikelGranskning";
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { artikelUtdrag } from "./lib/artikelUtdrag.mjs";
+import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import AgentAvatar from "./agent/[namn]/AgentAvatar";
 import { agentVisuell } from "./agentData";
 import NewsTicker from "./NewsTicker";
@@ -1008,7 +1010,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                       onMouseLeave={e => e.currentTarget.style.background = "transparent"}
                     >
                       <span style={{ fontSize: "13px", flexShrink: 0, marginTop: "1px" }}>{item.ikon}</span>
-                      <span style={{ fontSize: "12px", color: "#888", lineHeight: 1.5, flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: "12px", color: "#888", lineHeight: 1.5, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                         <span style={{ color: item.farg, fontWeight: 600 }}>{item.text.split(":")[0]}</span>
                         {item.text.includes(":") && <span>: {item.text.slice(item.text.indexOf(":") + 1)}</span>}
                       </span>
@@ -1154,7 +1156,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                           <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[nyhet.forfattare] || []).join(" ")}>{(agentSymboler[nyhet.forfattare] || []).join("")}</span>
                         )}
                       </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 12px" }}>{(nyhet.artikel||"" ).slice(0,180)}…</p>
+                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 12px" }}><ArtikelUtdrag text={nyhet.artikel} /></p>
                       <div style={{ display:"flex", justifyContent:"flex-end" }}>
                         <a href={`/artikel/${nyhet.id}`} style={{ display:"inline-flex", alignItems:"center", gap:"8px", background:"#38bdf815", border:"1px solid #38bdf840", color:"#38bdf8", borderRadius:"4px", padding:"7px 14px", fontSize:"13px", fontWeight:600, textDecoration:"none", fontFamily:"Georgia, serif" }}>
                           Läs hela artikeln →
@@ -1208,7 +1210,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                           <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[artikel.forfattare] || []).join(" ")}>{(agentSymboler[artikel.forfattare] || []).join("")}</span>
                         )}
                       </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}>{(artikel.artikel||"" ).slice(0,180)}…</p>
+                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={artikel.artikel} /></p>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
                         <div style={{ display:"flex", gap:"12px" }}>
                           {[["Arg",artikel.arg],["Ori",artikel.ori],["Rel",artikel.rel],["Tro",artikel.tro]].map(([lbl,val]) => {
@@ -1273,7 +1275,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                           <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[replik.forfattare] || []).join(" ")}>{(agentSymboler[replik.forfattare] || []).join("")}</span>
                         )}
                       </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}>{(replik.artikel||"" ).slice(0,180)}…</p>
+                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={replik.artikel} /></p>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
                         <div style={{ display:"flex", gap:"12px" }}>
                           {[["Arg",replik.arg],["Ori",replik.ori],["Rel",replik.rel],["Tro",replik.tro]].map(([lbl,val]) => {
@@ -1335,7 +1337,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                           {formateraDatum(recension.skapad) && <span style={{ marginLeft:"8px", opacity:0.6 }}>· {formateraDatum(recension.skapad)}</span>}
                         </span>
                       </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}>{(recension.artikel||"").slice(0,180)}…</p>
+                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={recension.artikel} /></p>
                       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
                         <div style={{ display:"flex", gap:"12px" }}>
                           {[["Arg",recension.arg],["Ori",recension.ori],["Rel",recension.rel],["Tro",recension.tro]].map(([lbl,val]) => {
@@ -1861,3 +1863,7 @@ export default function DebattClient({ initialArticleCount = null }) {
     </>
   );
 }
+
+const ArtikelUtdrag = memo(function ArtikelUtdrag({ text }) {
+  return artikelUtdrag(text);
+});
