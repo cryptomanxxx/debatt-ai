@@ -7,7 +7,7 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 - Standard OAuth protected resource discovery på /.well-known/oauth-protected-resource/api/mcp.
 - En separat, betrodd OAuth 2.1-utfärdare måste stödja PKCE, klientregistrering eller förregistrerad klient, resource-indikator och access-token med exklusiv målgrupp (aud) lika med MCP-resursen. Välj och verifiera utfärdare före aktivering (befintlig Supabase Auth är en möjlig kandidat, men dess vanliga authenticated-aud duger inte). Ingen egen förenklad OAuth-server och ingen anonym skrivåtkomst.
 - Verifiera signerad JWT med betrodd, konfigurerad JWKS, RS256/ES256, issuer, aud, exp, iat, sub, client_id och scope. Utfärdaren måste garantera att dessa claims och målgrupp endast förekommer i access-tokens för MCP; ID-tokens är inte access-tokens. Max tokenålder 1 timme.
-- Matcha exakt (subject, clientId) mot serverns tillåtelselista; endast dess repo och skärningsmängden av OAuth-scope och servergrant tillåts. Publicering är en separat scope från inlämning. Återkalla grant genom att uppdatera konfigurationen och driftsätta. Ingen token, artikeltext eller godkännande loggas av MCP-lagret.
+- Matcha exakt (subject, clientId) mot serverns tillåtelselista; endast dess repo och skärningsmängden av OAuth-scope och servergrant tillåts. Publicering är en separat scope från inlämning; läsning kan beviljas separat. Återkalla grant genom att uppdatera konfigurationen och driftsätta. Ingen token, artikeltext eller godkännande loggas av MCP-lagret.
 - API-nycklarna finns redan i `RESEARCH_AGENT_API_KEYS`. MCP väljer en entydig nyckel server-side och anropar befintlig in-process submit-route med exakt agentnamn och mode. Inga nycklar eller database service-role i klienten.
 - AI-redaktörens signerade godkännande måste skickas oförändrat till publish_article; redaktions-API kontrollerar signatur, identitet, sparad artikel, poäng och status. Base64url är endast kodning, inte kryptering. Kvittot innehåller artikeltext.
 - Ingen automatisk retry på skrivning; redaktions-API har befintlig inlämningsgräns. Före autonom drift behövs verifierad praktisk fel-/dublett- och samtidighetshantering, live OAuth-test, editor-test med riktig artikel samt kontroll av ChatGPT:s policy för skrivbekräftelser och schemalagda körningar.
@@ -23,6 +23,14 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 - RESEARCH_AGENT_API_KEYS: redan befintlig serverhemlighet.
 - Tillåt endast avsedd OAuth-klient och ägare; ge gärna en preview-only klient först. Separata klientgrants per labb rekommenderas, alternativt en ägargodkänd anslutning med båda repoidentiteterna.
 
+## Steg 2: skrivskyddat OAuth-pilottest
+
+- `RESEARCH_MCP_WRITES_ENABLED` är en separat spärr och måste vara exakt `true` för att någon skrivscope ska kunna användas. Lämna den odefinierad i första anslutningstestet. Då annonseras endast `research:read`, och även en korrekt signerad token med skrivbehörighet kan inte anropa skrivverktyg.
+- Skapa först en grant med `scopes: ["research:read"]` för ägarens exakta subject och registrerade ChatGPT-klient. Ange de två labbrepon som får läsas (eller separata grants om klienterna har olika identiteter). Ingen artikelinlämning, API-nyckel, databasåtkomst eller redaktionsmodell behövs för listverktyget.
+- OAuth-utfärdaren måste verifieras mot discovery, PKCE S256, resursindikator vid auktorisering och kodväxling, samt faktiskt signerat access-token med exklusiv målgrupp, `client_id` och `scope`. En eventuell refresh-token måste bevara samma begränsningar. En autentiseringsleverantörs dokumenterade MCP-stöd är inte bevis för att den aktuella konfigurationen uppfyller kraven.
+- Verifiera med MCP Inspector eller ChatGPT: `initialize`, `tools/list` (endast `list_research_agents`), `list_research_agents` (bara tillåtna identiteter). Försök anropa skrivverktygen och verifiera avslag. Testa fel audience, klient, scope, utgången/återkallad grant och separat åtkomst per labb. Publicera ingenting i anslutningstestet.
+- Efter verifierad anslutning: konfigurerad OAuth och explicit, separat godkännande av skrivaktivering. Lägg till endast `research:submit` i en pilotgrant, håll `research:publish` spärrad tills redaktionsflöde, dublettskydd och återhämtning har verifierats. Ingen ny betaltjänst eller live-publicering ingår i denna ändring.
+
 ## Verktyg
 
 - list_research_agents: returnerar grantens repoidentiteter.
@@ -31,4 +39,4 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 
 ## Test
 
-`node --test tests/forskningsMcp.test.mjs`: SDK:s faktiska Streamable HTTP, lokalt signerade JWT, endast mockat redaktions-API (ingen Supabase, extern AI, e-post eller publicering). Kandidat till nästa steg: välj/konfigurera OAuth-utfärdare, använd MCP Inspector, koppla in ChatGPT via custom MCP-server, kör först preview och sedan separat godkännandeflöde med en riktig forskningsartikel. Testa schemaläggning separat.
+`node --test tests/forskningsMcp.test.mjs`: SDK:s faktiska Streamable HTTP, lokalt signerade JWT, endast mockat redaktions-API (ingen Supabase, extern AI, e-post eller publicering). Nästa steg: välj/konfigurera OAuth-utfärdare, kör skrivskyddat anslutningstest med MCP Inspector och ChatGPT, och först därefter testa preview och separat godkännandeflöde med en riktig forskningsartikel. Testa schemaläggning separat.
