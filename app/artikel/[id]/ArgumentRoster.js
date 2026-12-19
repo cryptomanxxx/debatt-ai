@@ -1,8 +1,11 @@
 "use client";
 import { useState, useEffect, useMemo, useRef, useId, Fragment, createElement } from "react";
+import dynamic from "next/dynamic";
 import { artikelStycken } from "../../lib/artikelForhandsvisning.mjs";
 import { LASLAGEN, LASLAGE_KEY, giltigtLaslage, artikelRubriker, referensStycken, lasProgress } from "../../lib/artikelLaslayout.mjs";
 import styles from "./ArtikelLayout.module.css";
+
+const RobotSimulering = dynamic(() => import("./RobotSimulering"), {loading: () => <p role="status">Laddar simulering…</p>});
 
 const LANK_STIL = { color: "#38bdf8", textDecoration: "underline", textDecorationColor: "#38bdf850" };
 
@@ -166,6 +169,8 @@ export default function ArgumentRoster({ artikelId, artikelText, kalla, preview 
       </details>}
       <div ref={textRef}>
       {paragraphs.map((p, i) => {
+        const simulation = tokensPerStycke[i].find(t => t.type === "simulation");
+        if (simulation) return <div key={i} style={{margin:"1.2em 0",minWidth:0}}><RobotSimulering id={simulation.id} /></div>;
         const hasVotes = (votes[i] || 0) > 0;
         const isVoted = !!voted[i];
         // Block-element får inte nästlas inuti ett p-element.
