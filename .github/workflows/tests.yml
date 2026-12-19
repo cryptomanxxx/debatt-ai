@@ -14,6 +14,9 @@ on:
       - "supabase/tests/mcp_auth_phase2a.test.mjs"
       - "supabase/supabase_mcp_auth_phase2b1_MANUELL.sql"
       - "supabase/tests/mcp_auth_phase2b1.test.mjs"
+      - "supabase/supabase_mcp_auth_phase2b3_MANUELL.sql"
+      - "supabase/supabase_mcp_auth_phase2b3_ROLLBACK_MANUELL.sql"
+      - "supabase/tests/mcp_auth_phase2b3.test.mjs"
       - ".github/workflows/tests.yml"
   pull_request:
     paths:
@@ -27,6 +30,9 @@ on:
       - "supabase/tests/mcp_auth_phase2a.test.mjs"
       - "supabase/supabase_mcp_auth_phase2b1_MANUELL.sql"
       - "supabase/tests/mcp_auth_phase2b1.test.mjs"
+      - "supabase/supabase_mcp_auth_phase2b3_MANUELL.sql"
+      - "supabase/supabase_mcp_auth_phase2b3_ROLLBACK_MANUELL.sql"
+      - "supabase/tests/mcp_auth_phase2b3.test.mjs"
       - ".github/workflows/tests.yml"
 
 jobs:
@@ -58,4 +64,4 @@ jobs:
       - name: Testa föreslagen MCP-behörighetsändring i isolerad Postgres
         run: |
           npm install --prefix "$RUNNER_TEMP/debatt-rls-test" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
-          PGLITE_MODULE="$RUNNER_TEMP/debatt-rls-test/node_modules/@electric-sql/pglite/dist/index.js" node --test supabase/tests/mcp_auth_phase1.test.mjs supabase/tests/mcp_auth_phase2a.test.mjs supabase/tests/mcp_auth_phase2b1.test.mjs
+          PGLITE_MODULE="$RUNNER_TEMP/debatt-rls-test/node_modules/@electric-sql/pglite/dist/index.js" node --test supabase/tests/mcp_auth_phase1.test.mjs supabase/tests/mcp_auth_phase2a.test.mjs supabase/tests/mcp_auth_phase2b1.test.mjs supabase/tests/mcp_auth_phase2b3.test.mjs
