@@ -2,6 +2,7 @@
 // nyckeln: anon-nyckeln är publik (syns i klientens JS) och ska varken kunna
 // läsa opublicerade inlämningar eller skriva till `artiklar`.
 import { revalidatePath } from "next/cache";
+import { notifyPublication } from "./publicationNotification.mjs";
 import { artikelradFranInlamning } from "./inlamning.mjs";
 import { atomicPublicationEnabled, publishAtomically } from "./atomicPublication.mjs";
 
@@ -82,9 +83,10 @@ export async function raderaInlamning(key, id) {
  * Returnerar { artikelId } eller { konflikt: true }.
  */
 export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikelrad } = {}) {
+  const article = artikelrad || artikelradFranInlamning(inl, rubrik);
   if (atomicPublicationEnabled()) {
     const result = await publishAtomically({ url: SB_URL, key, snapshot: inl,
-      article: artikelrad || artikelradFranInlamning(inl, rubrik), fromStatus: franStatus });
+      article, fromStatus: franStatus });
     if (result.artikelId) {
       try {
         revalidatePath("/");
@@ -93,6 +95,7 @@ export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikel
         if (artikelrad?.parent_id != null) revalidatePath(`/artikel/${artikelrad.parent_id}`);
       } catch {}
     }
+    await notifyPublication(result, article);
     return result;
   }
   // Existing behavior only while the global atomic switch is OFF.
@@ -128,7 +131,7 @@ export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikel
     artRes = await fetch(`${SB_URL}/rest/v1/artiklar`, {
       method: "POST",
       headers: headers(key, { Prefer: "return=representation" }),
-      body: JSON.stringify(artikelrad || artikelradFranInlamning(inl, rubrik)),
+      body: JSON.stringify(article),
     });
   } catch (err) {
     await aterstall();
@@ -146,7 +149,9 @@ export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikel
     if (artikelId) revalidatePath(`/artikel/${artikelId}`);
     if (artikelrad?.parent_id != null) revalidatePath(`/artikel/${artikelrad.parent_id}`);
   } catch {}
-  return { artikelId };
+  const result = { artikelId };
+  await notifyPublication(result, article);
+  return result;
 }
 
 export async function rubrikFinns(key, rubrik) {
