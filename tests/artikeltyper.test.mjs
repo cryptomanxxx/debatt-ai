@@ -27,7 +27,7 @@ test("five mutually exclusive types, research requires a canonical AI identity",
 test("bounded queries partition before limiting, return no article text, use deterministic order", () => {
   for (const { id } of ARTIKELTYPER) {
     const q = new URLSearchParams(senasteArtikelQuery(id));
-    assert.equal(q.get("limit"), "4");
+    assert.equal(q.get("limit"), id === "replik" ? "5" : "4");
     assert.equal(q.get("order"), "skapad.desc.nullslast,id.desc");
     assert.ok(!q.get("select").split(",").includes("artikel"));
     assert.ok(q.get("select").split(",").includes("bild_url"));

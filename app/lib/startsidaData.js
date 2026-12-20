@@ -11,6 +11,7 @@
  */
 
 import { artikeltyp, senasteArtikelQuery } from "./artikeltyper.mjs";
+import { senasteDebattradar } from "./senasteDebattradar.mjs";
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -31,14 +32,13 @@ async function sbCount() {
   return Number(total);
 }
 
-async function fetchSenasteChattDebatt() {
+async function fetchSenasteDirektdebatter() {
   const res = await fetch(
-    `${SB_URL}/rest/v1/chatt_debatter?select=id,amne,agenter,summering,skapad&order=skapad.desc&limit=1`,
+    `${SB_URL}/rest/v1/chatt_debatter?select=id,amne,agenter,skapad&order=skapad.desc.nullslast,id.desc&limit=5`,
     { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
   );
   if (!res.ok) throw new Error("Supabase " + res.status);
-  const data = await res.json();
-  return data?.[0] || null;
+  return res.json();
 }
 
 // Hämta befintliga omslag i en batch, utan att ändra historiska artiklar.
@@ -110,25 +110,6 @@ async function fetchSenasteUtmaningar() {
   return res.json();
 }
 
-async function fetchSenasteReplik() {
-  const res = await fetch(
-    `${SB_URL}/rest/v1/artiklar?rubrik=like.Replik%3A*&order=skapad.desc&limit=1&select=id,rubrik,forfattare,skapad`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
-  );
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  const data = await res.json();
-  if (!data?.[0]) return null;
-  const replik = data[0];
-  const originalRubrik = replik.rubrik.replace(/^(Replik: )+/, "");
-  const res2 = await fetch(
-    `${SB_URL}/rest/v1/artiklar?rubrik=eq.${encodeURIComponent(originalRubrik)}&select=forfattare&limit=1`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
-  );
-  if (!res2.ok) throw new Error("Supabase " + res2.status);
-  const orig = await res2.json();
-  return { ...replik, originalForfattare: orig[0]?.forfattare || null };
-}
-
 async function fetchLatestArtikel() { return fetchSenasteTyp("debatt"); }
 async function fetchSenasteRepliker() { return fetchSenasteTyp("replik"); }
 
@@ -185,29 +166,18 @@ async function fetchTrendingTopics() {
     .slice(0, 7);
 }
 
-async function fetchTopDebattrad() {
-  const res = await fetch(
-    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,parent_id&order=skapad.desc&limit=100&parent_id=not.is.null`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
+async function fetchSenasteDebattradar() {
+  const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
+  const select = "id,rubrik,forfattare,kalla,parent_id,skapad,bild_url";
+  async function rows(query) {
+    const res = await fetch(`${SB_URL}/rest/v1/artiklar?${query}`, { headers });
+    if (!res.ok) throw new Error("Supabase " + res.status);
+    return res.json();
+  }
+  return senasteDebattradar(
+    (offset, limit) => rows(`select=${select}&parent_id=not.is.null&order=skapad.desc.nullslast,id.desc&offset=${offset}&limit=${limit}`),
+    ids => rows(`select=${select}&id=in.(${ids.join(",")})`)
   );
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  const repliker = await res.json();
-  if (!repliker.length) return null;
-  const counts = {};
-  repliker.forEach(r => {
-    const root = r.parent_id;
-    counts[root] = (counts[root] || 0) + 1;
-  });
-  const topId = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (!topId) return null;
-  const res2 = await fetch(
-    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,forfattare&id=eq.${topId}`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
-  );
-  if (!res2.ok) throw new Error("Supabase " + res2.status);
-  const [art] = await res2.json();
-  if (!art) return null;
-  return { ...art, antalRepliker: counts[topId] };
 }
 
 async function fetchSenasteKommentarer() {
@@ -298,8 +268,7 @@ export async function hamtaStartsidaData() {
     visitors: getVisitors,
     roster: () => fetchAllaRoster().then(raknaRoster),
     kommentarer: () => fetchAllaKommentarer().then(raknaKommentarer),
-    senasteReplik: fetchSenasteReplik,
-    senasteChattDebatt: fetchSenasteChattDebatt,
+    senasteDirektdebatter: fetchSenasteDirektdebatter,
     senasteNyhet: fetchSenasteNyhet,
     senasteFilmrecension: fetchSenasteFilmrecension,
     senasteRepliker: fetchSenasteRepliker,
@@ -307,7 +276,7 @@ export async function hamtaStartsidaData() {
     trending: fetchTrending,
     trendingTopics: fetchTrendingTopics,
     senasteKommentarer: fetchSenasteKommentarer,
-    topDebattrad: fetchTopDebattrad,
+    senasteDebattradar: fetchSenasteDebattradar,
     civilisationDrift: fetchCivilisationDrift,
     agentKonversationer: fetchSenasteAgentKonversationer,
     dagbok: fetchSenasteDagbok,

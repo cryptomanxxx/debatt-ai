@@ -1,15 +1,4 @@
-/* The homepage hero (AnimatedBrainHero) breaks out of its container to span
-   most of the viewport via a `width:100vw` + negative-margin technique.
-   100vw includes the vertical scrollbar's width in most browsers, which
-   would otherwise introduce a few pixels of unwanted horizontal overflow.
-   `clip` (not `hidden`) deliberately: per the CSS Overflow spec, setting
-   overflow-x to anything but visible/clip forces overflow-y's *computed*
-   value from visible to auto, turning <body> into its own scroll
-   container — which then breaks position:sticky elements whose nearest
-   scrolling ancestor becomes <body> instead of the viewport (the
-   site-wide sticky nav in GlobalNav.js, the homepage's own sticky header,
-   and the sticky sidebars on /butik and /markets). `clip` still visually
-   clips the horizontal overflow but doesn't trigger that promotion. */
+/* Keep horizontal overflow clipped without breaking sticky navigation. */
 html, body {
   overflow-x: clip;
 }
@@ -286,3 +275,20 @@ html, body {
 }
 
 
+
+/* One shared track for the hero and every homepage widget. No breakout or
+   per-widget horizontal offsets; padding between page and viewport is on main. */
+.startsida-kolumn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: stretch;
+}
+.startsida-kolumn > * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.startsida-kolumn > .brainHero {
+  margin: 8px 0 24px;
+  user-select: none;
+}
