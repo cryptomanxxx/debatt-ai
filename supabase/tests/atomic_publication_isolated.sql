@@ -1,14 +1,14 @@
 -- ONLY disposable database with schema and reviewed manual SQL applied.
 -- This script creates fixtures, asserts behavior, and rolls them back.
 BEGIN;
-CREATE FUNCTION pg_temp.atomic_publication_fail() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION pg_temp.atomic_publication_fail() RETURNS trigger LANGUAGE plpgsql AS $atomic_test_trigger$
 BEGIN
   IF NEW.rubrik = 'Atomic test rollback' AND NEW.status = 'publicerad' THEN
     RAISE EXCEPTION 'Injected failure after article insert' USING ERRCODE = 'P0099';
   END IF;
   RETURN NEW;
 END;
-$;
+$atomic_test_trigger$;
 CREATE TRIGGER atomic_publication_test_fail BEFORE UPDATE ON public.inlamningar
   FOR EACH ROW EXECUTE FUNCTION pg_temp.atomic_publication_fail();
 DO $test$
