@@ -12,16 +12,16 @@ const grants = [
   { subject: "owner", clientId: "robot-client", repos: [ROBOT], scopes: ["research:submit","research:publish"] },
   { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], scopes: ["research:submit"] },
 ];
-const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
   RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
   RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
 const { publicKey, privateKey } = await generateKeyPair("RS256");
 const otherKey = (await generateKeyPair("RS256")).privateKey;
-async function token(overrides = {}, signingKey = privateKey) {
+async function token(overrides = {}, signingKey = privateKey, header = { alg: "RS256", typ: "at+jwt" }) {
   const now = Math.floor(Date.now()/1000);
   return new SignJWT({ iss: issuer, aud: RESOURCE, sub: "owner", client_id: "robot-client",
-    scope: "research:submit research:publish", iat: now, exp: now + 600, ...overrides })
-    .setProtectedHeader({ alg: "RS256" }).sign(signingKey);
+    scope: "research:submit research:publish", jti: "test-token-id", iat: now, exp: now + 600, ...overrides })
+    .setProtectedHeader(header).sign(signingKey);
 }
 const previewArgs = { repo: ROBOT, rubrik: "Kapitalbildningsparadoxen", artikel: "Forskningsutkast", kategori: "Ekonomi" };
 let n = 0;
@@ -174,4 +174,28 @@ test("read-only pilot independently blocks every write tool even with signed wri
   const readonlyGrant = await rpc("tools/list",{}, {env:{...pilotEnv,RESEARCH_MCP_WRITES_ENABLED:"true"},bearer:await token({client_id:"astronomy-client",scope:"research:read research:submit research:publish"})});
   assert.deepEqual(readonlyGrant.result.result.tools.map(t=>t.name),["list_research_agents"]);
   assert.deepEqual(protectedResource(readMcpConfig(env)).scopes_supported,["research:read","research:submit","research:publish"]);
+});
+
+test("RFC 9068 profile is explicit; ID tokens and overlong lifetimes fail closed", async () => {
+  for (const profile of [undefined, "jwt", "auth0"]) {
+    const r = await rpc("tools/list", {}, { env: {...env, RESEARCH_MCP_TOKEN_PROFILE: profile} });
+    assert.equal(r.response.status, 503);
+    assert.equal(r.calls.length, 0);
+  }
+  const now = Math.floor(Date.now()/1000);
+  for (const bearer of [
+    await token({}, privateKey, {alg:"RS256",typ:"JWT"}),
+    await token({}, privateKey, {alg:"RS256"}),
+    await token({jti:undefined}), await token({jti:" "}), await token({jti:123}),
+    await token({iat:now,exp:now+3601}), await token({iat:now,exp:now}),
+    await token({iat:now-120,exp:now-60}),
+  ]) {
+    const r = await rpc("tools/list", {}, { bearer });
+    assert.equal(r.response.status, 401);
+    assert.equal(r.calls.length, 0);
+  }
+  const valid = await rpc("tools/list", {}, {
+    bearer: await token({iat:now,exp:now+3600}, privateKey, {alg:"RS256",typ:"application/at+jwt"})
+  });
+  assert.equal(valid.response.status, 200);
 });

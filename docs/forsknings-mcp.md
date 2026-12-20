@@ -6,7 +6,7 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 
 - Standard OAuth protected resource discovery på /.well-known/oauth-protected-resource/api/mcp.
 - En separat, betrodd OAuth 2.1-utfärdare måste stödja PKCE, klientregistrering eller förregistrerad klient, resource-indikator och access-token med exklusiv målgrupp (aud) lika med MCP-resursen. Välj och verifiera utfärdare före aktivering (befintlig Supabase Auth är en möjlig kandidat, men dess vanliga authenticated-aud duger inte). Ingen egen förenklad OAuth-server och ingen anonym skrivåtkomst.
-- Verifiera signerad JWT med betrodd, konfigurerad JWKS, RS256/ES256, issuer, aud, exp, iat, sub, client_id och scope. Utfärdaren måste garantera att dessa claims och målgrupp endast förekommer i access-tokens för MCP; ID-tokens är inte access-tokens. Max tokenålder 1 timme.
+- Verifiera signerad JWT med betrodd, konfigurerad JWKS, RS256/ES256, issuer, aud, exp, iat, sub, client_id och scope. Utfärdaren måste garantera att dessa claims och målgrupp endast förekommer i access-tokens för MCP; ID-tokens är inte access-tokens. Kräv RFC 9068 JWT-access-token med signerad `typ: at+jwt` (eller `application/at+jwt`), icke-tom `jti`, och högst 1 timmes livslängd och tokenålder. En vanlig JWT eller ID-token accepteras inte. `jti` är inte ett engångsskydd; en giltig bearer-token kan återanvändas tills den löper ut.
 - Matcha exakt (subject, clientId) mot serverns tillåtelselista; endast dess repo och skärningsmängden av OAuth-scope och servergrant tillåts. Publicering är en separat scope från inlämning; läsning kan beviljas separat. Återkalla grant genom att uppdatera konfigurationen och driftsätta. Ingen token, artikeltext eller godkännande loggas av MCP-lagret.
 - API-nycklarna finns redan i `RESEARCH_AGENT_API_KEYS`. MCP väljer en entydig nyckel server-side och anropar befintlig in-process submit-route med exakt agentnamn och mode. Inga nycklar eller database service-role i klienten.
 - AI-redaktörens signerade godkännande måste skickas oförändrat till publish_article; redaktions-API kontrollerar signatur, identitet, sparad artikel, poäng och status. Base64url är endast kodning, inte kryptering. Kvittot innehåller artikeltext.
@@ -16,6 +16,7 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 ## Servermiljö (Vercel, production only)
 
 - RESEARCH_MCP_ENABLED=true **först efter verifierad konfiguration**
+- RESEARCH_MCP_TOKEN_PROFILE=rfc9068 (obligatoriskt; andra profiler avvisas).
 - RESEARCH_MCP_OAUTH_ISSUER: exakt HTTPS issuer från OAuth discovery.
 - RESEARCH_MCP_OAUTH_JWKS: betrodd HTTPS JWKS-URL från samma utfärdare.
 - RESEARCH_MCP_GRANTS: JSON-array, exempelstruktur med fiktiva subject/client-id:
@@ -30,6 +31,20 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 - OAuth-utfärdaren måste verifieras mot discovery, PKCE S256, resursindikator vid auktorisering och kodväxling, samt faktiskt signerat access-token med exklusiv målgrupp, `client_id` och `scope`. En eventuell refresh-token måste bevara samma begränsningar. En autentiseringsleverantörs dokumenterade MCP-stöd är inte bevis för att den aktuella konfigurationen uppfyller kraven.
 - Verifiera med MCP Inspector eller ChatGPT: `initialize`, `tools/list` (endast `list_research_agents`), `list_research_agents` (bara tillåtna identiteter). Försök anropa skrivverktygen och verifiera avslag. Testa fel audience, klient, scope, utgången/återkallad grant och separat åtkomst per labb. Publicera ingenting i anslutningstestet.
 - Efter verifierad anslutning: konfigurerad OAuth och explicit, separat godkännande av skrivaktivering. Lägg till endast `research:submit` i en pilotgrant, håll `research:publish` spärrad tills redaktionsflöde, dublettskydd och återhämtning har verifierats. Ingen ny betaltjänst eller live-publicering ingår i denna ändring.
+
+## Kandidat: separat OAuth-utfärdare (ingen aktivering)
+
+En separat utfärdare undviker att nya OAuth-användare samtidigt blir Supabase-användare i produktionsdatabasen. Supabase dokumenterar anpassning av audience via hook, men det är ännu inte visat att dess faktiska tokenprofil uppfyller hela RFC 9068-kontraktet eller att övriga produktionsytor är isolerade. Behåll OAuth avstängt i produktionsprojektet. Härdningen av publika databasgrants fortsätter oavsett leverantör. 
+
+Auth0 är en kandidat: en separat tenant med exakt API-identifierare `https://www.debatt-ai.se/api/mcp`, RFC 9068-profil och högst 3600 sekunders livslängd. Kontrollera kostnad och funktioner på en permanent Free-plan (inte en tidsbegränsad trial). Skapa inga betalda resurser. Använd inte Auth0 som tredjepartsautentisering i Supabase; ingen koppling eller token-forwarding dit. Om leverantören kräver betalplan eller inte kan utfärda korrekt token, avbryt och utvärdera annan leverantör.
+
+Pilot:
+1. Kontrollera att OAuth-metadata och JWKS tillhör exakt en betrodd HTTPS issuer; S256 och authorization code-flow måste stödjas. Verifiera resource-indikatorstödet vid authorize och token exchange. För Auth0 undersök Resource Parameter Compatibility Profile och RFC 9068-inställning per API.
+2. Begränsa inloggning till ägarens konto; inga öppna registreringar av användare. Skapa förregistrerad klient med exakt callback-URI från ChatGPT där möjligt. Använd CIMD eller DCR bara när klienten kräver det och dess identitet kan verifieras och allowlistas. Ingen wildcard-grant.
+3. Definiera enbart research:read för pilot-API och verifiera en verklig access-token, inklusive klient-ID, exakt och ensam audience (ingen userinfo-audience), typ, scope, jti och livslängd. Testa även refresh, återkallad grant och fel resource. Om korrekt audience inte kan uppnås, ändra inte servern till generisk audience.
+4. Konfigurera exakt ägar-subject och klient-ID i Vercel-grant. Lämna RESEARCH_MCP_WRITES_ENABLED avstängd, ingen service-key till OAuth-leverantören. Separat beslut krävs före alla konfigurationsändringar. Anslut ChatGPT och verifiera SDK:s verkliga tool discovery; denna kodändring visar endast syntetiska tester.
+
+Referenser: [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html), [Auth0 MCP](https://auth0.com/ai/docs/mcp/overview), [Auth0 access token profiles](https://auth0.com/blog/jwt-access-tokens-profiles-now-in-ga/), [resource parameter compatibility](https://support.auth0.com/center/s/article/mcp-audience-error-with-auth0), [ChatGPT plugin authentication](https://developers.openai.com/plugins/build/auth), [Supabase OAuth](https://supabase.com/docs/guides/auth/oauth-server).
 
 ## Verktyg
 
