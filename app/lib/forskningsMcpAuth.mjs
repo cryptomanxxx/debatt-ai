@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { forskningsagentForRepo } from "./forskningsagenter.mjs";
+import { researchPublicationEnabled } from "./atomicPublication.mjs";
 
 export const RESOURCE = "https://www.debatt-ai.se/api/mcp";
 export const METADATA = "https://www.debatt-ai.se/.well-known/oauth-protected-resource/api/mcp";
@@ -46,7 +47,7 @@ export function readMcpConfig(env = process.env) {
   const allowedScopes = ["research:read"];
   if (env.RESEARCH_MCP_WRITES_ENABLED === "true") {
     allowedScopes.push("research:submit");
-    if (env.RESEARCH_MCP_PUBLISH_ENABLED === "true") allowedScopes.push("research:publish");
+    if (researchPublicationEnabled(env)) allowedScopes.push("research:publish");
   }
   return { issuer, jwks, grants, allowedScopes };
 }

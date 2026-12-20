@@ -12,7 +12,7 @@ const grants = [
   { subject: "owner", clientId: "robot-client", repos: [ROBOT], writeRepos: [ROBOT], scopes: ["research:submit","research:publish"] },
   { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], writeRepos: [ASTRO], scopes: ["research:submit"] },
 ];
-const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_PUBLISH_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_PUBLISH_ENABLED: "true", ATOMIC_PUBLICATION_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
   RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
   RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -242,4 +242,17 @@ test("existing read-only production grant needs no writeRepos and remains read-o
   assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name),["list_research_agents"]);
   assert.deepEqual(content(await tool("list_research_agents",{},opts)).agents.map(a=>a.repo),[ROBOT,ASTRO]);
   assert.equal((await tool("preview_article",previewArgs,opts)).calls.length,0);
+});
+
+test("publication scope and tool remain unavailable without atomic opt-in", async () => {
+  const grant={subject:"owner",clientId:"robot-client",repos:[ROBOT],writeRepos:[ROBOT],scopes:["research:read","research:submit","research:publish"]};
+  const bearer=await token({scope:"research:read research:submit research:publish"});
+  for(const flag of [undefined,"false","TRUE","1"]){
+    const opts={env:{...env,ATOMIC_PUBLICATION_ENABLED:flag,RESEARCH_MCP_GRANTS:JSON.stringify([grant])},bearer};
+    assert.deepEqual(protectedResource(readMcpConfig(opts.env)).scopes_supported,["research:read","research:submit"]);
+    assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name),["list_research_agents","preview_article"]);
+    const blocked=await tool("publish_article",{repo:ROBOT,godkannande:"bad"},opts);
+    assert.ok(blocked.result.error || blocked.result.result.isError);
+    assert.equal(blocked.calls.length,0);
+  }
 });
