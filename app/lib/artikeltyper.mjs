@@ -38,15 +38,15 @@ const conditions = {
 export function senasteArtikelQuery(typ) {
   if (!Object.hasOwn(conditions, typ)) throw new Error("Okänd artikeltyp");
   return new URLSearchParams({
-    select: "id,rubrik,forfattare,kalla,skapad,filmrecension,parent_id,nyhetskalla",
+    select: "id,rubrik,forfattare,kalla,skapad,filmrecension,parent_id,nyhetskalla,bild_url",
     and: `(${conditions[typ]})`,
     order: "skapad.desc.nullslast,id.desc",
-    limit: "3",
+    limit: "4",
   }).toString();
 }
 
-// Every category supplies its own top three. This guarantees the global
-// top three even when one category dominates the latest publications.
+// Every category supplies its own top four. This guarantees the global
+// top four even when one category dominates the latest publications.
 export function senasteArtiklar(rows, typ = "alla") {
   const unique = new Map();
   for (const a of rows) {
@@ -55,5 +55,5 @@ export function senasteArtiklar(rows, typ = "alla") {
   }
   return [...unique.values()].sort((a,b) =>
     (Date.parse(b.skapad) || 0) - (Date.parse(a.skapad) || 0) || Number(b.id) - Number(a.id)
-  ).slice(0,3);
+  ).slice(0,4);
 }
