@@ -172,7 +172,7 @@ def hamta_senaste_artiklar(sb_key: str) -> list:
     try:
         response = httpx.get(
             f"{SB_URL}/rest/v1/artiklar",
-            params={"select": "id,rubrik,forfattare,artikel,kategori,lasningar", "order": "skapad.desc", "limit": "10"},
+            params={"select": "id,rubrik,forfattare,artikel,kategori,lasningar,bild_url,bild_fotograf", "order": "skapad.desc", "limit": "10"},
             headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}"},
             timeout=15,
         )
