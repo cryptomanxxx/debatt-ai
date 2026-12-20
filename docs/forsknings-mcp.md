@@ -63,3 +63,14 @@ Referenser: [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html), [Auth0 MCP]
 ## Test
 
 `node --test tests/forskningsMcp.test.mjs`: SDK:s faktiska Streamable HTTP, lokalt signerade JWT, endast mockat redaktions-API (ingen Supabase, extern AI, e-post eller publicering). Nästa steg: välj/konfigurera OAuth-utfärdare, kör skrivskyddat anslutningstest med MCP Inspector och ChatGPT, och först därefter testa preview och separat godkännandeflöde med en riktig forskningsartikel. Testa schemaläggning separat.
+
+
+## Kostnadsspärr för forskningsredaktören
+
+Alla nya forskningsgranskningar (MCP och direkt forsknings-API) använder endast en separat Groq-nyckel från den verifierade Free-organisationen, den fasta modellen `openai/gpt-oss-120b` och högst ett anrop per försök. Ingen dynamisk fallback, ingen retry vid 429, inga andra AI-leverantörer. Saknad konfiguration stoppar granskningen innan redaktören anropas. Normal debatt-/filmredaktion fortsätter använda den tidigare dynamiska kedjan. Befintliga godkännanden och bekräftelseflödet ändras inte.
+
+- Ägaren skapar nyckeln `Debatt-AI-Research-Editor` i den verifierade Free-organisationen.
+- Lägg den direkt i Vercel som krypterad production-hemlighet `RESEARCH_EDITOR_GROQ_API_KEY`; aldrig i GitHub, chatt eller loggar. Separat från `GROQ_API_KEY`.
+- Efter verifiering av att nyckeln tillhör Free-planen, sätt `RESEARCH_EDITOR_GROQ_FREE_CONFIRMED=true` först efter ägarens godkännande. Detta är en dokumenterad manuell kontroll, inte automatisk faktureringsverifiering. Uppgradera inte organisationen; om planen ändras eller är oklar, ta bort flaggan och driftsätt omedelbart innan fler granskningar. Den fasta providerkedjan kan inte garantera gratis användning om Groq-kontot senare uppgraderas.
+- Låt MCP:s skriv- och publiceringsspärrar vara avstängda tills separat pilotbeslut. Återkalla flaggan vid återställning; nya forskningsgranskningar stoppas medan ordinarie agenter fortsätter.
+- Tester mockar hela Groq-anropet; inga externa API-anrop, databasinsättningar eller kostnader i regressionstestet.
