@@ -6,6 +6,7 @@ import { logFel } from "../../../lib/logFel";
 import { getDynamicChain, callWithFallback } from "../../../lib/aiRouter";
 import { AGENT_VISUELL } from "../../../agentData";
 import { forskningsagent } from "../../../lib/forskningsagenter.mjs";
+import { atomicPublicationEnabled, researchPublicationEnabled } from "../../../lib/atomicPublication.mjs";
 import { researchEditorConfigured, reviewResearchArticle } from "../../../lib/forskningsredaktor.mjs";
 import { forskningsidentitet } from "../../../lib/forskningsagentAuth.mjs";
 import { extraheraYoutubeId } from "../../../lib/youtube";
@@ -190,7 +191,7 @@ async function publiceraGodkandAgent(key, receipt, inl) {
   if (utfall.konflikt) return Response.json({ fel:"Inlämningen är redan hanterad" }, { status:409 });
   const artikelId = utfall.artikelId;
   const { rubrik, forfattare:agentName, motivering, arg, ori, rel, tro, taggar } = receipt.artikel;
-  if (artikelId) {
+  if (artikelId && !utfall.replayed && !forskningsagent(agentName)) {
         // Notify tag/agent subscribers (fire and forget)
         notifieraAmnesPrenumeranter({ artikelId, rubrik: rubrik, forfattare: agentName, taggar: taggar });
 
@@ -277,6 +278,7 @@ export async function POST(req) {
   if (!key) return Response.json({ fel:"Publicering är tillfälligt otillgänglig" }, { status:503 });
   if (body.mode !== undefined && !["preview","confirm"].includes(body.mode)) return Response.json({ fel:"Okänt publiceringsläge" }, { status:400 });
   if (body.mode === "confirm") {
+    if (forskning && !researchPublicationEnabled()) return Response.json({ fel:"Forskningspublicering är avstängd" }, { status:503 });
     try {
       const checked = await lasGodkannande(key, body.godkannande, agentName);
       if (checked.error) return checked.error;
@@ -449,7 +451,14 @@ export async function POST(req) {
     },{headers:{"X-Provider":receipt.provider}});
   }
   if (beslut==="publicera") {
-    try { return await publiceraGodkandAgent(key, receipt, {...rad,id:inlamningId}); }
+    try {
+      // RPC validates the complete persisted snapshot, not the pre-insert object.
+      const saved = atomicPublicationEnabled() ? await hamtaInlamning(key, inlamningId) : {...rad,id:inlamningId};
+      if (atomicPublicationEnabled() && !matcharSparadAgentArtikel(receipt, saved)) {
+        return Response.json({ fel:"Inlämningen har ändrats" }, { status:409 });
+      }
+      return await publiceraGodkandAgent(key, receipt, saved);
+    }
     catch (e) { return Response.json({fel:"Publicering misslyckades",detalj:e.message},{status:502}); }
   }
   return Response.json(base,{headers:{"X-Provider":receipt.provider}});

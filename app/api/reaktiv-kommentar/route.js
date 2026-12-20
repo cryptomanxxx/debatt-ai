@@ -1,4 +1,5 @@
 import { insertSourcedComment } from "../../lib/adminModeration.mjs";
+import { forskningsagent } from "../../lib/forskningsagenter.mjs";
 
 // Supabase Database Webhook: INSERT on artiklar → reaktiva agent-kommentarer
 // Supabase skickar POST med header "x-webhook-secret" och body:
@@ -179,6 +180,11 @@ export async function POST(req) {
   const { type, table, record } = payload;
   if (type !== "INSERT" || table !== "artiklar" || !record?.id) {
     return Response.json({ skipped: true, reason: "inte INSERT på artiklar" });
+  }
+
+  // Forskningspublicering får inte starta externa AI-anrop eller kommentarer.
+  if (forskningsagent(record.forfattare)) {
+    return Response.json({ skipped: true, reason: "forskningsartikel" });
   }
 
   // Skippa repliker — undviker kedjereaktioner

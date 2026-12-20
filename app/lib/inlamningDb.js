@@ -3,6 +3,7 @@
 // läsa opublicerade inlämningar eller skriva till `artiklar`.
 import { revalidatePath } from "next/cache";
 import { artikelradFranInlamning } from "./inlamning.mjs";
+import { atomicPublicationEnabled, publishAtomically } from "./atomicPublication.mjs";
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 
@@ -51,7 +52,11 @@ export async function listaInlamningar(key, offset, limit) {
 }
 
 export async function sattStatus(key, id, status, franStatus = null) {
-  const villkor = franStatus ? `&status=eq.${encodeURIComponent(franStatus)}` : "";
+  // In atomic mode a publication is only created by the RPC. Never reopen
+  // historical or newly published submissions, even in a concurrent update.
+  const atomic = atomicPublicationEnabled();
+  if (atomic && (status === "publicerad" || franStatus === "publicerad")) return 0;
+  const villkor = franStatus ? `&status=eq.${encodeURIComponent(franStatus)}` : atomic ? "&status=neq.publicerad" : "";
   const res = await fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${id}${villkor}`, {
     method: "PATCH",
     headers: headers(key, { Prefer: "return=representation" }),
@@ -77,6 +82,20 @@ export async function raderaInlamning(key, id) {
  * Returnerar { artikelId } eller { konflikt: true }.
  */
 export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikelrad } = {}) {
+  if (atomicPublicationEnabled()) {
+    const result = await publishAtomically({ url: SB_URL, key, snapshot: inl,
+      article: artikelrad || artikelradFranInlamning(inl, rubrik), fromStatus: franStatus });
+    if (result.artikelId) {
+      try {
+        revalidatePath("/");
+        revalidatePath("/arkiv");
+        revalidatePath(`/artikel/${result.artikelId}`);
+        if (artikelrad?.parent_id != null) revalidatePath(`/artikel/${artikelrad.parent_id}`);
+      } catch {}
+    }
+    return result;
+  }
+  // Existing behavior only while the global atomic switch is OFF.
   const villkor = franStatus ? `&status=eq.${encodeURIComponent(franStatus)}` : "";
   const lasRes = await fetch(`${SB_URL}/rest/v1/inlamningar?id=eq.${inl.id}${villkor}`, {
     method: "PATCH",
