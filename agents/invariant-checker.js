@@ -110,79 +110,41 @@ function checkAktivitetReserveradePlatser() {
   }
 }
 
-// Sedan ✅133 är repliker utbrutna ur "Senaste debatterna" till en egen
-// widget ("Senaste repliker", fetchSenasteRepliker()) — så checken nedan
-// är omvänd mot sin ursprungliga (✅105) betydelse: den skyddar nu mot att
-// repliker återigen blandas in i fetchLatestArtikel(), inte mot att de
-// saknas där. checkSenasteReplikerWidget() nedan täcker den ursprungliga
-// ✅105-oron (att repliker inte syns någonstans alls på startsidan) genom
-// att verifiera den nya dedikerade widgeten istället.
+// The new compact widget must preserve distinct debate and reply partitions,
+// and the dedicated reply tab and archive link must still be reachable.
 function checkSenasteDebatternaFilter() {
   const namn = "senaste-debatterna-filter";
   try {
-    // Hämtningen flyttades till servern i ✅142 (app/lib/startsidaData.js).
-    const kod = lasFil("app/lib/startsidaData.js");
-    const fonster = funktionsFonster(kod, "fetchLatestArtikel", 2000);
-    if (fonster === null) {
-      rapportera(namn, "fail", "hittar inte fetchLatestArtikel i app/lib/startsidaData.js");
-      return;
-    }
-    if (!fonster.includes("nyhetskalla=is.null")) {
-      rapportera(namn, "fail", "fetchLatestArtikel saknar nyhetskalla=is.null-filtret — identifierar inte längre eget-ämne-artiklar korrekt (✅133 ändrad?)");
-      return;
-    }
-    if (fonster.includes("parent_id.not.is.null") || fonster.includes("parent_id=not.is.null")) {
-      rapportera(namn, "fail", "fetchLatestArtikel filtrerar återigen in repliker — de ska bara synas i egen widget sedan ✅133");
+    const data = lasFil("app/lib/startsidaData.js");
+    const typer = lasFil("app/lib/artikeltyper.mjs");
+    if (!data.includes('fetchSenasteTyp("debatt")') ||
+        !typer.includes("parent_id.is.null,nyhetskalla.is.null") ||
+        !typer.includes("debatt:") || !typer.includes("forfattare.not.in.")) {
+      rapportera(namn, "fail", "Debattpartitionen måste utesluta repliker, nyheter, film och forskning");
       return;
     }
     rapportera(namn, "ok");
-  } catch (e) {
-    rapportera(namn, "error", String(e.message || e));
-  }
+  } catch (e) { rapportera(namn, "error", String(e.message || e)); }
 }
 
 function checkSenasteReplikerWidget() {
   const namn = "senaste-repliker-widget";
   try {
-    // Hämtningen ligger sedan ✅142 i app/lib/startsidaData.js, renderingen
-    // och state-kopplingen kvar i app/client.js.
     const data = lasFil("app/lib/startsidaData.js");
     const kod = lasFil("app/client.js");
-    const fonster = funktionsFonster(data, "fetchSenasteRepliker", 1000);
-    if (fonster === null) {
-      rapportera(namn, "fail", "hittar inte fetchSenasteRepliker i app/lib/startsidaData.js — repliker kan ha tappat sin enda väg till synlighet på startsidan (✅133 borttagen?)");
-      return;
-    }
-    if (!fonster.includes("parent_id=not.is.null")) {
-      rapportera(namn, "fail", "fetchSenasteRepliker filtrerar inte längre på parent_id — visar kanske inte längre bara repliker");
-      return;
-    }
-    // Funktionsdefinitionen och "Se alla"-länken kan finnas kvar oanvänd
-    // död kod om själva anropet/render-kopplingen tas bort — kollar därför
-    // explicit att fetchen faktiskt är inkopplad till state och att widgeten
-    // faktiskt renderar villkorat på det statet (Codex-fynd, PR #1521-
-    // granskning: en bar sträng-/funktionskontroll hade gett "ok" även om
-    // fetchSenasteRepliker().then(...)-anropet och den villkorade JSX-blocket
-    // tagits bort, eftersom fonster/href-koll ovan inte kräver att de körs).
-    // Sedan ✅142 anropas den via hamtaStartsidaData() (fältet senasteRepliker)
-    // och klienten kopplar fältet till state via /api/startsida.
-    if (!/senasteRepliker:\s*fetchSenasteRepliker\b/.test(taBortJsKommentarer(data)) ||
-        !/satt\("senasteRepliker",\s*setSenasteRepliker\)/.test(taBortJsKommentarer(kod))) {
-      rapportera(namn, "fail", "fetchSenasteRepliker är inte längre inkopplad (hamtaStartsidaData → /api/startsida → setSenasteRepliker) — widgeten kan visa tom data trots att funktionen finns kvar");
-      return;
-    }
-    if (!kod.includes("senasteRepliker.length > 0")) {
-      rapportera(namn, "fail", "widgeten renderar inte längre villkorat på senasteRepliker — kan vara borttagen ur JSX trots att fetchen fortfarande körs");
-      return;
-    }
-    if (!kod.includes('href="/arkiv?repliker=1"')) {
-      rapportera(namn, "fail", "'Se alla'-länken för Senaste repliker-widgeten saknas (?repliker=1)");
+    const widget = lasFil("app/SenasteArtiklar.js");
+    const typer = lasFil("app/lib/artikeltyper.mjs");
+    if (!data.includes('fetchSenasteTyp("replik")') || !typer.includes("parent_id.not.is.null") ||
+        !/senasteRepliker:\s*fetchSenasteRepliker\b/.test(taBortJsKommentarer(data)) ||
+        !/satt\("senasteRepliker",\s*setSenasteRepliker\)/.test(taBortJsKommentarer(kod)) ||
+        !kod.includes("<SenasteArtiklar") || !kod.includes("replik: senasteRepliker") ||
+        !widget.includes("grupper[vald]") || !widget.includes("ARTIKELTYPER") ||
+        !widget.includes("href={aktiv.href}") || !typer.includes('href: "/arkiv?repliker=1"')) {
+      rapportera(namn, "fail", "Replikfliken måste vara inkopplad från fetch till renderad lista och arkivlänk");
       return;
     }
     rapportera(namn, "ok");
-  } catch (e) {
-    rapportera(namn, "error", String(e.message || e));
-  }
+  } catch (e) { rapportera(namn, "error", String(e.message || e)); }
 }
 
 function checkRubrikTrunkeringsskydd() {

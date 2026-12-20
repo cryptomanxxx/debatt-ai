@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { artikeltypInfo } from "../../lib/artikeltyper.mjs";
 import ShareButtons from "./ShareButtons";
 import Interactions from "./Interactions";
 import Chart from "../../visualiseringar/Chart";
@@ -212,6 +213,7 @@ export default async function ArtikelPage({ params }) {
         <div className={styles.header}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "11px", fontWeight: 700, color: C.green, background: "#052011", border: `1px solid ${C.green}40`, borderRadius: "4px", padding: "3px 10px", fontFamily: "monospace", letterSpacing: "0.08em" }}>PUBLICERAD</span>
+            <a href={artikeltypInfo(artikel).href} style={{ fontSize: "11px", color: artikeltypInfo(artikel).color, border: `1px solid ${artikeltypInfo(artikel).color}60`, borderRadius: "20px", padding: "3px 10px", textDecoration: "none" }}>{artikeltypInfo(artikel).singular}</a>
             {artikel.kategori && <span style={{ fontSize: "11px", color: C.accentDim, background: `${C.accent}10`, border: `1px solid ${C.accent}20`, borderRadius: "20px", padding: "3px 10px" }}>{artikel.kategori}</span>}
             {(artikel.taggar || []).map(t => (
               <a key={t} href={`/arkiv`} style={{ fontSize: "11px", color: C.textMuted, background: "transparent", border: `1px solid ${C.border}`, borderRadius: "20px", padding: "3px 10px", textDecoration: "none" }}>#{t}</a>

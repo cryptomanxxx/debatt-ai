@@ -1,3 +1,4 @@
+import { artikeltypInfo } from "../../lib/artikeltyper.mjs";
 import { valideraGalleri } from "../../lib/artikelBilder.mjs";
 import { arGiltigtYoutubeId, youtubeEmbedUrl } from "../../lib/youtube";
 import styles from "./ArtikelLayout.module.css";
@@ -6,7 +7,7 @@ const C = { text:"#f0ede6", surface:"#111111", accentDim:"#aaaaaa", filmrecensio
 
 export function ArtikelRubrik({ artikel }) {
   return (
-          <h1 className={styles.title} style={{ color: artikel.filmrecension ? C.filmrecension : (artikel.parent_id != null ? C.replik : (artikel.nyhetskalla ? "#38bdf8" : "#4ade80")) }}>{artikel.rubrik}</h1>
+          <h1 className={styles.title} style={{ color: artikeltypInfo(artikel).color }}>{artikel.rubrik}</h1>
   );
 }
 export function ArtikelMotivering({ artikel }) {

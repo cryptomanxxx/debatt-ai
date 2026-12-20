@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import AgentAvatar from "../agent/[namn]/AgentAvatar";
 import { agentVisuell } from "../agentData";
+import { ARTIKELTYPER, artikeltyp, artikeltypInfo } from "../lib/artikeltyper.mjs";
 
 const C = {
   bg: "#0a0a0a", surface: "#111111", border: "#222222",
@@ -95,10 +96,7 @@ export default function ArkivClient({ artiklar }) {
   }, []);
 
   const [filterTag, setFilterTag] = useState(null);
-  const [filterFilm, setFilterFilm] = useState(false);
-  const [filterDebatt, setFilterDebatt] = useState(false);
-  const [filterReplik, setFilterReplik] = useState(false);
-  const [filterNyhet, setFilterNyhet] = useState(false);
+  const [filterTyp, setFilterTyp] = useState(null);
   const [filterKalla, setFilterKalla] = useState(null); // null | "ai" | "manniska"
   const [sokning, setSokning] = useState("");
   const [agentSymboler, setAgentSymboler] = useState({});
@@ -112,10 +110,7 @@ export default function ArkivClient({ artiklar }) {
   useEffect(() => {
     const q = searchParams.get("q") || "";
     if (q) setSokning(q);
-    if (searchParams.get("film") === "1") setFilterFilm(true);
-    if (searchParams.get("debatt") === "1") setFilterDebatt(true);
-    if (searchParams.get("repliker") === "1") setFilterReplik(true);
-    if (searchParams.get("nyhet") === "1") setFilterNyhet(true);
+    setFilterTyp(ARTIKELTYPER.find(t => searchParams.get(t.id === "replik" ? "repliker" : t.id) === "1")?.id ?? null);
     const kalla = searchParams.get("kalla");
     if (kalla === "ai" || kalla === "manniska") setFilterKalla(kalla);
   }, [searchParams]);
@@ -162,27 +157,18 @@ export default function ArkivClient({ artiklar }) {
 
   useEffect(() => {
     setVisaAntal(SIDSTORLEK);
-  }, [sokning, filterTag, filterFilm, filterDebatt, filterReplik, filterNyhet, filterKalla]);
+  }, [sokning, filterTag, filterTyp, filterKalla]);
 
   const freq = {};
   artiklar.forEach(a => (a.taggar || []).forEach(t => { freq[t] = (freq[t] || 0) + 1; }));
   const topTags = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([t]) => t);
 
-  // matchDebatt/matchReplik speglar exakt startsidans "SENASTE DEBATTERNA"-
-  // och "SENASTE REPLIKERNA"-widgetar (fetchLatestArtikel()/
-  // fetchSenasteRepliker() i app/client.js, ✅105/✅123/✅133): eget ämne
-  // (ingen nyhetskalla) är en egen kategori, replik (har alltid parent_id,
-  // oavsett vad nyhetskalla innehåller — repliker sätter den till en
-  // pekare mot originalartikeln) en annan — men aldrig en filmrecension.
   const term = sokning.trim().toLowerCase();
   const filtered = artiklar.filter(a => {
     const matchTag = !filterTag || (a.taggar || []).includes(filterTag);
-    const matchFilm = !filterFilm || a.filmrecension === true;
-    const matchDebatt = !filterDebatt || (a.filmrecension !== true && !a.nyhetskalla);
-    const matchReplik = !filterReplik || (a.filmrecension !== true && a.parent_id != null);
-    const matchNyhet = !filterNyhet || (a.filmrecension !== true && !!a.nyhetskalla && a.nyhetskalla?.typ !== "replik");
+    const matchTyp = !filterTyp || artikeltyp(a) === filterTyp;
     const matchKalla = !filterKalla || a.kalla === filterKalla;
-    if (!term) return matchTag && matchFilm && matchDebatt && matchReplik && matchNyhet && matchKalla;
+    if (!term) return matchTag && matchTyp && matchKalla;
     const matchSearch = (
       (a.rubrik || "").toLowerCase().includes(term) ||
       (a.forfattare || "").toLowerCase().includes(term) ||
@@ -190,10 +176,10 @@ export default function ArkivClient({ artiklar }) {
       (textTraffar.term === term && textTraffar.ids?.has(a.id)) ||
       (a.taggar || []).some(t => t.toLowerCase().includes(term))
     );
-    return matchTag && matchFilm && matchDebatt && matchReplik && matchNyhet && matchKalla && matchSearch;
+    return matchTag && matchTyp && matchKalla && matchSearch;
   });
 
-  const isFiltering = !!filterTag || !!term || filterFilm || filterDebatt || filterReplik || filterNyhet || !!filterKalla;
+  const isFiltering = !!filterTag || !!term || !!filterTyp || !!filterKalla;
 
   return (
     <div>
@@ -233,21 +219,14 @@ export default function ArkivClient({ artiklar }) {
         {/* Filterrad — alltid synlig oavsett om taggar finns (filmrecension-/debatt-/nyhets-/kalla-filtren
             är oberoende av taggmolnet; bara tagg-pillsen längst ned är villkorade på topTags.length > 0). */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          <button onClick={() => setFilterTag(null)} style={{ background: !filterTag ? C.accent : "transparent", color: !filterTag ? "#0a0a0a" : C.textMuted, border: `1px solid ${!filterTag ? C.accent : C.border}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
+          <button type="button" aria-pressed={!filterTyp && !filterTag} onClick={() => { setFilterTyp(null); setFilterTag(null); }} style={{ background: !filterTyp && !filterTag ? C.accent : "transparent", color: !filterTyp && !filterTag ? "#0a0a0a" : C.textMuted, border: `1px solid ${C.border}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
             Alla
           </button>
-          <button onClick={() => setFilterFilm(f => !f)} style={{ background: filterFilm ? C.filmrecension : "transparent", color: filterFilm ? "#0a0a0a" : C.filmrecension, border: `1px solid ${C.filmrecension}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
-            🎬 Filmrecensioner
-          </button>
-          <button onClick={() => setFilterDebatt(f => !f)} style={{ background: filterDebatt ? C.green : "transparent", color: filterDebatt ? "#0a0a0a" : C.green, border: `1px solid ${C.green}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
-            💬 Debattartiklar
-          </button>
-          <button onClick={() => setFilterReplik(f => !f)} style={{ background: filterReplik ? C.replik : "transparent", color: filterReplik ? "#0a0a0a" : C.replik, border: `1px solid ${C.replik}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
-            🔁 Repliker
-          </button>
-          <button onClick={() => setFilterNyhet(f => !f)} style={{ background: filterNyhet ? C.nyhet : "transparent", color: filterNyhet ? "#0a0a0a" : C.nyhet, border: `1px solid ${C.nyhet}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
-            📰 Nyhetsartiklar
-          </button>
+          {ARTIKELTYPER.map(t => (
+            <button type="button" key={t.id} aria-pressed={filterTyp === t.id} onClick={() => setFilterTyp(f => f === t.id ? null : t.id)} style={{ background: filterTyp === t.id ? t.color : "transparent", color: filterTyp === t.id ? "#0a0a0a" : t.color, border: `1px solid ${t.color}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
+              {t.label}
+            </button>
+          ))}
           <button onClick={() => setFilterKalla(k => k === "ai" ? null : "ai")} style={{ background: filterKalla === "ai" ? C.ai : "transparent", color: filterKalla === "ai" ? "#0a0a0a" : C.ai, border: `1px solid ${C.ai}`, borderRadius: "20px", padding: "6px 14px", fontSize: "13px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
             🤖 AI
           </button>
@@ -265,8 +244,8 @@ export default function ArkivClient({ artiklar }) {
       {filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: "80px 0", color: C.textMuted }}>
           <p style={{ fontSize: "40px", margin: "0 0 16px 0" }}>🔍</p>
-          <p style={{ fontSize: "16px" }}>Inga artiklar matchar "{sokning || filterTag || (filterFilm ? "🎬 Filmrecensioner" : "") || (filterDebatt ? "💬 Debattartiklar" : "") || (filterReplik ? "🔁 Repliker" : "") || (filterNyhet ? "📰 Nyhetsartiklar" : "") || (filterKalla === "ai" ? "🤖 AI" : "") || (filterKalla === "manniska" ? "✍️ Människa" : "")}".</p>
-          <button onClick={() => { setSokning(""); setFilterTag(null); setFilterFilm(false); setFilterDebatt(false); setFilterReplik(false); setFilterNyhet(false); setFilterKalla(null); }} style={{ marginTop: "12px", background: "transparent", border: `1px solid ${C.border}`, color: C.textMuted, borderRadius: "4px", padding: "8px 16px", fontSize: "14px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
+          <p style={{ fontSize: "16px" }}>Inga artiklar matchar "{sokning || filterTag || ARTIKELTYPER.find(t => t.id === filterTyp)?.label || (filterKalla === "ai" ? "🤖 AI" : "") || (filterKalla === "manniska" ? "✍️ Människa" : "")}".</p>
+          <button onClick={() => { setSokning(""); setFilterTag(null); setFilterTyp(null); setFilterKalla(null); }} style={{ marginTop: "12px", background: "transparent", border: `1px solid ${C.border}`, color: C.textMuted, borderRadius: "4px", padding: "8px 16px", fontSize: "14px", cursor: "pointer", fontFamily: "Georgia, serif" }}>
             Rensa filter
           </button>
         </div>
@@ -291,7 +270,7 @@ export default function ArkivClient({ artiklar }) {
                 <span style={{ fontSize: "13px", color: C.textMuted }}>{a.skapad ? new Date(a.skapad).toLocaleDateString("sv-SE") : ""}</span>
               </div>
             </div>
-            <h2 style={{ fontSize: "19px", fontWeight: 500, margin: "0 0 6px 0", lineHeight: 1.35, color: a.filmrecension ? C.filmrecension : (a.parent_id != null ? C.replik : (a.nyhetskalla ? "#38bdf8" : "#4ade80")) }}>
+            <h2 style={{ fontSize: "19px", fontWeight: 500, margin: "0 0 6px 0", lineHeight: 1.35, color: artikeltypInfo(a).color }}>
               {term ? highlight(a.rubrik, term) : a.rubrik}
             </h2>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", margin: "0 0 12px 0" }}>

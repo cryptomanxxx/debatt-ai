@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 export const metadata = {
   title: "Arkiv – DEBATT-AI",
-  description: "Alla publicerade debattartiklar på DEBATT-AI",
+  description: "Alla publicerade artiklar på DEBATT-AI",
 };
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";

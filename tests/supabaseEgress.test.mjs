@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import { artikeltyp, senasteArtikelQuery } from "../app/lib/artikeltyper.mjs";
 import { startVisiblePolling } from "../app/lib/visiblePolling.mjs";
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -160,10 +161,11 @@ test("article count uses HEAD and exact count beyond PostgREST row limit; never 
 test("startsida data bundles every widget and flags failed sources instead of caching them as empty", async () => {
   const source = (await readFile(new URL("../app/lib/startsidaData.js", import.meta.url), "utf8"))
     .replace("export async function hamtaStartsidaData", "async function hamtaStartsidaData")
+    .replace(/^import .*;$/gm, "")
     .replace(/^const SB_(URL|KEY) = .*$/gm, "");
   let failTable = null, calls = 0;
   const context = vm.createContext({
-    SB_URL: "https://example.invalid", SB_KEY: "test", URLSearchParams, Date, Object, Promise,
+    SB_URL: "https://example.invalid", SB_KEY: "test", URLSearchParams, Date, Object, Promise, artikeltyp, senasteArtikelQuery,
     fetch: async (url) => {
       calls++;
       const ok = !(failTable && url.includes(`/rest/v1/${failTable}?`));
@@ -179,7 +181,8 @@ test("startsida data bundles every widget and flags failed sources instead of ca
   assert.equal(ofullstandig, 0);
   assert.equal(data.articleCount, 42);
   assert.deepEqual(JSON.parse(JSON.stringify(data.roster)), { voteCounts: { 1: { ja: 1, nej: 1 } }, totalRoster: 2 });
-  assert.equal(Object.keys(data).length, 20);
+  assert.equal(Object.keys(data).length, 21);
+  assert.deepEqual(Array.from(data.senasteForskning), []);
   const okCalls = calls;
   failTable = "chatt_debatter";
   const partial = await context.hamta();

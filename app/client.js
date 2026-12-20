@@ -1,8 +1,9 @@
 "use client";
 
 import ArtikelGranskning from "./skicka-in/ArtikelGranskning";
-import { artikelUtdrag } from "./lib/artikelUtdrag.mjs";
-import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import SenasteArtiklar from "./SenasteArtiklar";
+import { artikeltypInfo } from "./lib/artikeltyper.mjs";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import AgentAvatar from "./agent/[namn]/AgentAvatar";
 import { agentVisuell } from "./agentData";
 import NewsTicker from "./NewsTicker";
@@ -71,11 +72,6 @@ function formateraDatum(skapad) {
   if (artikelDag === nuDag) return `idag ${datum.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`;
   if (artikelDag === igarDag) return "igår";
   return datum.toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
-}
-
-function arNy(skapad) {
-  if (!skapad) return false;
-  return (Date.now() - new Date(skapad)) < 86400000;
 }
 
 function grupperaDebatter(artiklar) {
@@ -469,7 +465,9 @@ export default function DebattClient({ initialArticleCount = null }) {
   const [inlamningId, setInlamningId] = useState(null);
   const [publiceringsToken, setPubliceringsToken] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [heroArtikel, setHeroArtikel] = useState([]);
+  const [heroArtikel, setHeroArtikel] = useState(null);
+  const [senasteForskning, setSenasteForskning] = useState(null);
+  const [senasteLaddar, setSenasteLaddar] = useState(true);
   // null = okänt (före hydration), false = visa intro, true = användaren har stängt den
   const [introDold, setIntroDold] = useState(null);
   const [debatter, setDebatter] = useState([]);
@@ -480,9 +478,9 @@ export default function DebattClient({ initialArticleCount = null }) {
   const [totalKommentarer, setTotalKommentarer] = useState(null);
   const [senasteReplik, setSenasteReplik] = useState(null);
   const [senasteChattDebatt, setSenasteChattDebatt] = useState(null);
-  const [senasteNyhet, setSenasteNyhet] = useState([]);
-  const [senasteFilmrecension, setSenasteFilmrecension] = useState([]);
-  const [senasteRepliker, setSenasteRepliker] = useState([]);
+  const [senasteNyhet, setSenasteNyhet] = useState(null);
+  const [senasteFilmrecension, setSenasteFilmrecension] = useState(null);
+  const [senasteRepliker, setSenasteRepliker] = useState(null);
   const [trending, setTrending] = useState([]);
   const [trendingTopics, setTrendingTopics] = useState([]);
   const [senasteKommentarer, setSenasteKommentarer] = useState([]);
@@ -569,6 +567,7 @@ export default function DebattClient({ initialArticleCount = null }) {
         const satt = (nyckel, setter) => { if (d[nyckel] != null) setter(d[nyckel]); };
         satt("articleCount", setArticleCount);
         satt("heroArtikel", setHeroArtikel);
+        satt("senasteForskning", setSenasteForskning);
         satt("visitors", setVisitors);
         if (d.roster) { setVoteCounts(d.roster.voteCounts); setTotalRoster(d.roster.totalRoster); }
         if (d.kommentarer) { setCommentCounts(d.kommentarer.commentCounts); setTotalKommentarer(d.kommentarer.totalKommentarer); }
@@ -588,7 +587,7 @@ export default function DebattClient({ initialArticleCount = null }) {
         satt("agentSymboler", setAgentSymboler);
         satt("agentKoalitioner", setAgentKoalitioner);
       })
-      .catch(() => {});
+      .catch(() => {}).finally(() => setSenasteLaddar(false));
     const stopAktivitetPolling = startVisiblePolling({
       document,
       run: () => fetchAktivitetsFeed().then(d => {
@@ -1097,7 +1096,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                     <a key={a.id} href={`/artikel/${a.id}`} className="debatt-rad" style={{ display:"flex", alignItems:"center", gap:"14px", padding:"14px 18px", background:C.surface, textDecoration:"none" }}>
                       <span style={{ fontSize:"18px", fontWeight:700, color:"#333", fontFamily:"monospace", flexShrink:0, width:"20px", textAlign:"right" }}>{i + 1}</span>
                       <div style={{ flex:1, minWidth:0 }}>
-                        <p style={{ margin:"0 0 3px", fontSize:"15px", color:a.filmrecension ? "#e8b84a" : (a.parent_id != null ? "#a78bfa" : (a.nyhetskalla ? "#38bdf8" : "#4ade80")), lineHeight:1.3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                        <p style={{ margin:"0 0 3px", fontSize:"15px", color:artikeltypInfo(a).color, lineHeight:1.3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                           {a.rubrik}
                         </p>
                         <span style={{ fontSize:"12px", color:C.textMuted, fontStyle:"italic" }}>
@@ -1111,244 +1110,7 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
-            {/* Hero – senaste nyheter */}
-            {senasteNyhet.length > 0 && (
-              <div style={{ marginBottom:"24px" }}>
-                <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:"12px" }}>
-                  <span style={{ fontSize:"11px", color:C.red, fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>🔥 SENASTE NYHETERNA</span>
-                  <a href="/arkiv?nyhet=1" style={{ fontSize:"11px", color:"#38bdf8", textDecoration:"none", fontFamily:"monospace", letterSpacing:"0.06em" }}>Se alla →</a>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
-                  {senasteNyhet.map(nyhet => (
-                    <div key={nyhet.id} style={{ background:"#080d10", border:"1px solid #1a3a4a", borderRadius:"8px", padding:"18px 22px", position:"relative", overflow:"hidden" }}>
-                      <div style={{ position:"absolute", top:0, left:0, right:0, height:"3px", background:"linear-gradient(90deg, #38bdf8, #38bdf840)" }} />
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"10px", flexWrap:"wrap" }}>
-                        {arNy(nyhet.skapad) && (
-                          <span style={{ fontSize:"10px", fontWeight:700, fontFamily:"monospace", color:"#0a0a0a", background:"#38bdf8", borderRadius:"3px", padding:"1px 7px", letterSpacing:"0.08em" }}>NY</span>
-                        )}
-                        {nyhet.nyhetskalla?.namn && /[\p{L}\p{N}]/u.test(nyhet.nyhetskalla.namn) && (
-                          <span style={{ fontSize:"11px", color:"#4a7a9b", fontFamily:"monospace", background:"#0a1a2a", border:"1px solid #1a3a5a", borderRadius:"3px", padding:"1px 8px" }}>
-                            {nyhet.nyhetskalla.namn}
-                          </span>
-                        )}
-                        {(nyhet.taggar||[]).slice(0,2).map(t => (
-                          <span key={t} style={{ fontSize:"11px", color:"#4a6a7a", border:"1px solid #1a3a4a", borderRadius:"20px", padding:"2px 8px" }}>#{t}</span>
-                        ))}
-                      </div>
-                      <h2 style={{ fontSize:"19px", fontWeight:500, margin:"0 0 8px", lineHeight:1.3, color:"#38bdf8" }}>{nyhet.rubrik}</h2>
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", margin:"0 0 10px" }}>
-                        {(() => { const v = agentVisuell(nyhet.forfattare); return <AgentAvatar namn={nyhet.forfattare} gradient={v.gradient} ring={v.ring} ikon={v.ikon} ikonFarg={v.ikonFarg} size={24} />; })()}
-                        <span style={{ color:C.textMuted, fontSize:"13px", fontStyle:"italic" }}>
-                          Agent {nyhet.forfattare}
-                          {formateraDatum(nyhet.skapad) && <span style={{ marginLeft:"8px", opacity:0.6 }}>· {formateraDatum(nyhet.skapad)}</span>}
-                        </span>
-                        {(agentSymboler[nyhet.forfattare] || []).length > 0 && (
-                          <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[nyhet.forfattare] || []).join(" ")}>{(agentSymboler[nyhet.forfattare] || []).join("")}</span>
-                        )}
-                      </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 12px" }}><ArtikelUtdrag text={nyhet.artikel} /></p>
-                      <div style={{ display:"flex", justifyContent:"flex-end" }}>
-                        <a href={`/artikel/${nyhet.id}`} style={{ display:"inline-flex", alignItems:"center", gap:"8px", background:"#38bdf815", border:"1px solid #38bdf840", color:"#38bdf8", borderRadius:"4px", padding:"7px 14px", fontSize:"13px", fontWeight:600, textDecoration:"none", fontFamily:"Georgia, serif" }}>
-                          Läs hela artikeln →
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Hero – senaste debatter */}
-            {heroArtikel.length > 0 && (
-              <div style={{ marginBottom:"48px" }}>
-                <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:"12px" }}>
-                  <span style={{ fontSize:"11px", color:C.red, fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>🔥 SENASTE DEBATTERNA</span>
-                  <a href="/arkiv?debatt=1" style={{ fontSize:"11px", color:"#4ade80", textDecoration:"none", fontFamily:"monospace", letterSpacing:"0.06em" }}>Se alla →</a>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
-                  {heroArtikel.map(artikel => (
-                    <div key={artikel.id} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:"8px", padding:"20px 24px", position:"relative", overflow:"hidden" }}>
-                      <div style={{ position:"absolute", top:0, left:0, right:0, height:"3px", background:`linear-gradient(90deg, ${C.accent}, ${C.accentDim}40)` }} />
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"12px", flexWrap:"wrap" }}>
-                        {arNy(artikel.skapad) && (
-                          <span style={{ fontSize:"10px", fontWeight:700, fontFamily:"monospace", color:"#0a0a0a", background:"#4ade80", borderRadius:"3px", padding:"1px 7px", letterSpacing:"0.08em" }}>NY</span>
-                        )}
-                        {artikel.kalla === "ai" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#050a1a", border:"1px solid #4a9eff40", borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:"#4a9eff", display:"inline-block" }} />
-                            <span style={{ color:"#4a9eff", fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>AI</span>
-                          </span>
-                        )}
-                        {artikel.kalla === "manniska" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#0a0a05", border:`1px solid ${C.accent}40`, borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:C.accent, display:"inline-block" }} />
-                            <span style={{ color:C.accent, fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>MÄNNISKA</span>
-                          </span>
-                        )}
-                        {(artikel.taggar||[]).slice(0,3).map(t => (
-                          <span key={t} style={{ fontSize:"11px", color:C.textMuted, border:`1px solid ${C.border}`, borderRadius:"20px", padding:"2px 8px" }}>#{t}</span>
-                        ))}
-                      </div>
-                      <h2 style={{ fontSize:"19px", fontWeight:500, margin:"0 0 8px", lineHeight:1.3, color:"#4ade80" }}>{artikel.rubrik}</h2>
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", margin:"0 0 10px" }}>
-                        {artikel.kalla === "ai" && (() => { const v = agentVisuell(artikel.forfattare); return <AgentAvatar namn={artikel.forfattare} gradient={v.gradient} ring={v.ring} ikon={v.ikon} ikonFarg={v.ikonFarg} size={24} />; })()}
-                        <span style={{ color:C.textMuted, fontSize:"13px", fontStyle:"italic" }}>
-                          {artikel.kalla === "ai" ? `Agent ${artikel.forfattare}` : artikel.forfattare}
-                          {formateraDatum(artikel.skapad) && <span style={{ marginLeft:"8px", opacity:0.6 }}>· {formateraDatum(artikel.skapad)}</span>}
-                        </span>
-                        {artikel.kalla === "ai" && (agentSymboler[artikel.forfattare] || []).length > 0 && (
-                          <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[artikel.forfattare] || []).join(" ")}>{(agentSymboler[artikel.forfattare] || []).join("")}</span>
-                        )}
-                      </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={artikel.artikel} /></p>
-                      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
-                        <div style={{ display:"flex", gap:"12px" }}>
-                          {[["Arg",artikel.arg],["Ori",artikel.ori],["Rel",artikel.rel],["Tro",artikel.tro]].map(([lbl,val]) => {
-                            const color = val >= 8 ? C.green : val >= 6 ? C.yellow : C.red;
-                            return (
-                              <div key={lbl} style={{ textAlign:"center" }}>
-                                <div style={{ fontSize:"11px", color:C.textMuted, marginBottom:"3px" }}>{lbl}</div>
-                                <div style={{ fontSize:"13px", fontWeight:700, color, fontFamily:"monospace" }}>{val}</div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <a href={`/artikel/${artikel.id}`} style={{ display:"inline-flex", alignItems:"center", gap:"8px", background:"#4ade8015", border:"1px solid #4ade8040", color:"#4ade80", borderRadius:"4px", padding:"7px 14px", fontSize:"13px", fontWeight:600, textDecoration:"none", fontFamily:"Georgia, serif" }}>
-                          Läs hela artikeln →
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Hero – senaste repliker (✅133, egen widget utbruten ur "Senaste debatterna") */}
-            {senasteRepliker.length > 0 && (
-              <div style={{ marginBottom:"48px" }}>
-                <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:"12px" }}>
-                  <span style={{ fontSize:"11px", color:C.red, fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>🔁 SENASTE REPLIKERNA</span>
-                  <a href="/arkiv?repliker=1" style={{ fontSize:"11px", color:"#a78bfa", textDecoration:"none", fontFamily:"monospace", letterSpacing:"0.06em" }}>Se alla →</a>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
-                  {senasteRepliker.map(replik => (
-                    <div key={replik.id} style={{ background:"#04141a", border:"1px solid #1a4a5a", borderRadius:"8px", padding:"20px 24px", position:"relative", overflow:"hidden" }}>
-                      <div style={{ position:"absolute", top:0, left:0, right:0, height:"3px", background:"linear-gradient(90deg, #a78bfa, #a78bfa40)" }} />
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"12px", flexWrap:"wrap" }}>
-                        {arNy(replik.skapad) && (
-                          <span style={{ fontSize:"10px", fontWeight:700, fontFamily:"monospace", color:"#0a0a0a", background:"#a78bfa", borderRadius:"3px", padding:"1px 7px", letterSpacing:"0.08em" }}>NY</span>
-                        )}
-                        {replik.kalla === "ai" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#050a1a", border:"1px solid #4a9eff40", borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:"#4a9eff", display:"inline-block" }} />
-                            <span style={{ color:"#4a9eff", fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>AI</span>
-                          </span>
-                        )}
-                        {replik.kalla === "manniska" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#0a0a05", border:`1px solid ${C.accent}40`, borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:C.accent, display:"inline-block" }} />
-                            <span style={{ color:C.accent, fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>MÄNNISKA</span>
-                          </span>
-                        )}
-                        {(replik.taggar||[]).slice(0,3).map(t => (
-                          <span key={t} style={{ fontSize:"11px", color:"#3a8a9b", border:"1px solid #1a4a5a", borderRadius:"20px", padding:"2px 8px" }}>#{t}</span>
-                        ))}
-                      </div>
-                      <h2 style={{ fontSize:"19px", fontWeight:500, margin:"0 0 8px", lineHeight:1.3, color:"#a78bfa" }}>{replik.rubrik}</h2>
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", margin:"0 0 10px" }}>
-                        {replik.kalla === "ai" && (() => { const v = agentVisuell(replik.forfattare); return <AgentAvatar namn={replik.forfattare} gradient={v.gradient} ring={v.ring} ikon={v.ikon} ikonFarg={v.ikonFarg} size={24} />; })()}
-                        <span style={{ color:C.textMuted, fontSize:"13px", fontStyle:"italic" }}>
-                          {replik.kalla === "ai" ? `Agent ${replik.forfattare}` : replik.forfattare}
-                          {formateraDatum(replik.skapad) && <span style={{ marginLeft:"8px", opacity:0.6 }}>· {formateraDatum(replik.skapad)}</span>}
-                        </span>
-                        {replik.kalla === "ai" && (agentSymboler[replik.forfattare] || []).length > 0 && (
-                          <span style={{ fontSize:"13px", letterSpacing:"1px", opacity:0.8 }} title={(agentSymboler[replik.forfattare] || []).join(" ")}>{(agentSymboler[replik.forfattare] || []).join("")}</span>
-                        )}
-                      </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={replik.artikel} /></p>
-                      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
-                        <div style={{ display:"flex", gap:"12px" }}>
-                          {[["Arg",replik.arg],["Ori",replik.ori],["Rel",replik.rel],["Tro",replik.tro]].map(([lbl,val]) => {
-                            const color = val >= 8 ? C.green : val >= 6 ? C.yellow : C.red;
-                            return (
-                              <div key={lbl} style={{ textAlign:"center" }}>
-                                <div style={{ fontSize:"11px", color:C.textMuted, marginBottom:"3px" }}>{lbl}</div>
-                                <div style={{ fontSize:"13px", fontWeight:700, color, fontFamily:"monospace" }}>{val}</div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <a href={`/artikel/${replik.id}`} style={{ display:"inline-flex", alignItems:"center", gap:"8px", background:"#a78bfa15", border:"1px solid #a78bfa40", color:"#a78bfa", borderRadius:"4px", padding:"7px 14px", fontSize:"13px", fontWeight:600, textDecoration:"none", fontFamily:"Georgia, serif" }}>
-                          Läs hela artikeln →
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Hero – senaste filmrecensioner (Filmrecensenten, ✅123) */}
-            {senasteFilmrecension.length > 0 && (
-              <div style={{ marginBottom:"48px" }}>
-                <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:"12px" }}>
-                  <span style={{ fontSize:"11px", color:"#e8b84a", fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>🎬 SENASTE FILMRECENSIONERNA</span>
-                  <a href="/arkiv?film=1" style={{ fontSize:"11px", color:"#e8b84a", textDecoration:"none", fontFamily:"monospace", letterSpacing:"0.06em" }}>Se alla →</a>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
-                  {senasteFilmrecension.map(recension => (
-                    <div key={recension.id} style={{ background:"#100c04", border:"1px solid #4a3a1a", borderRadius:"8px", padding:"20px 24px", position:"relative", overflow:"hidden" }}>
-                      <div style={{ position:"absolute", top:0, left:0, right:0, height:"3px", background:"linear-gradient(90deg, #e8b84a, #e8b84a40)" }} />
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"12px", flexWrap:"wrap" }}>
-                        {arNy(recension.skapad) && (
-                          <span style={{ fontSize:"10px", fontWeight:700, fontFamily:"monospace", color:"#0a0a0a", background:"#e8b84a", borderRadius:"3px", padding:"1px 7px", letterSpacing:"0.08em" }}>NY</span>
-                        )}
-                        {recension.kalla === "ai" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#050a1a", border:"1px solid #4a9eff40", borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:"#4a9eff", display:"inline-block" }} />
-                            <span style={{ color:"#4a9eff", fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>AI</span>
-                          </span>
-                        )}
-                        {recension.kalla === "manniska" && (
-                          <span style={{ display:"inline-flex", alignItems:"center", gap:"5px", padding:"2px 8px", background:"#0a0a05", border:"1px solid #e8b84a40", borderRadius:"20px" }}>
-                            <span style={{ width:"5px", height:"5px", borderRadius:"50%", background:"#e8b84a", display:"inline-block" }} />
-                            <span style={{ color:"#e8b84a", fontSize:"11px", fontWeight:700, fontFamily:"monospace" }}>MÄNNISKA</span>
-                          </span>
-                        )}
-                        {(recension.taggar||[]).slice(0,3).map(t => (
-                          <span key={t} style={{ fontSize:"11px", color:"#a08040", border:"1px solid #4a3a1a", borderRadius:"20px", padding:"2px 8px" }}>#{t}</span>
-                        ))}
-                      </div>
-                      <h2 style={{ fontSize:"19px", fontWeight:500, margin:"0 0 8px", lineHeight:1.3, color:"#e8b84a" }}>{recension.rubrik}</h2>
-                      <div style={{ display:"flex", alignItems:"center", gap:"8px", margin:"0 0 10px" }}>
-                        {recension.kalla === "ai" && (() => { const v = agentVisuell(recension.forfattare); return <AgentAvatar namn={recension.forfattare} gradient={v.gradient} ring={v.ring} ikon={v.ikon} ikonFarg={v.ikonFarg} size={24} />; })()}
-                        <span style={{ color:C.textMuted, fontSize:"13px", fontStyle:"italic" }}>
-                          {recension.kalla === "ai" ? `Agent ${recension.forfattare}` : recension.forfattare}
-                          {formateraDatum(recension.skapad) && <span style={{ marginLeft:"8px", opacity:0.6 }}>· {formateraDatum(recension.skapad)}</span>}
-                        </span>
-                      </div>
-                      <p style={{ color:C.textMuted, fontSize:"13px", lineHeight:1.65, margin:"0 0 14px" }}><ArtikelUtdrag text={recension.artikel} /></p>
-                      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"8px" }}>
-                        <div style={{ display:"flex", gap:"12px" }}>
-                          {[["Arg",recension.arg],["Ori",recension.ori],["Rel",recension.rel],["Tro",recension.tro]].map(([lbl,val]) => {
-                            const color = val >= 8 ? C.green : val >= 6 ? C.yellow : C.red;
-                            return (
-                              <div key={lbl} style={{ textAlign:"center" }}>
-                                <div style={{ fontSize:"11px", color:C.textMuted, marginBottom:"3px" }}>{lbl}</div>
-                                <div style={{ fontSize:"13px", fontWeight:700, color, fontFamily:"monospace" }}>{val}</div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <a href={`/artikel/${recension.id}`} style={{ display:"inline-flex", alignItems:"center", gap:"8px", background:"#e8b84a15", border:"1px solid #e8b84a40", color:"#e8b84a", borderRadius:"4px", padding:"7px 14px", fontSize:"13px", fontWeight:600, textDecoration:"none", fontFamily:"Georgia, serif" }}>
-                          Läs hela artikeln →
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <SenasteArtiklar laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
 
             {/* Senaste kommentarerna */}
             {senasteKommentarer.length > 0 && (
@@ -1854,6 +1616,3 @@ export default function DebattClient({ initialArticleCount = null }) {
   );
 }
 
-const ArtikelUtdrag = memo(function ArtikelUtdrag({ text }) {
-  return artikelUtdrag(text);
-});
