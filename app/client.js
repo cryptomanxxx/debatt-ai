@@ -876,7 +876,7 @@ export default function DebattClient({ initialArticleCount = null }) {
         {view === "submit" && !analyzing && (
           <div>
             {/* Animated neural brain hero */}
-            <div style={{ padding: "24px 0 40px", userSelect: "none" }}>
+            <div style={{ padding: "8px 0 24px", userSelect: "none" }}>
               <AnimatedBrainHero />
             </div>
 
@@ -948,13 +948,13 @@ export default function DebattClient({ initialArticleCount = null }) {
                 </div>
                 <style>{`@keyframes liveBlip { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }`}</style>
                 <div style={{ display: "flex", flexDirection: "column" }}>
-                  {aktivitetsFeed.map((item, i) => (
-                    <a key={i} href={item.href} style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "9px 16px", borderBottom: i < aktivitetsFeed.length - 1 ? "1px solid #111" : "none", textDecoration: "none", transition: "background 0.1s" }}
+                  {aktivitetsFeed.slice(0, 5).map((item, i) => (
+                    <a key={i} href={item.href} style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "9px 16px", borderBottom: i < Math.min(5, aktivitetsFeed.length) - 1 ? "1px solid #111" : "none", textDecoration: "none", transition: "background 0.1s" }}
                       onMouseEnter={e => e.currentTarget.style.background = "#111"}
                       onMouseLeave={e => e.currentTarget.style.background = "transparent"}
                     >
                       <span style={{ fontSize: "13px", flexShrink: 0, marginTop: "1px" }}>{item.ikon}</span>
-                      <span style={{ fontSize: "12px", color: "#888", lineHeight: 1.5, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+                      <span style={{ fontSize: "14px", color: "#ccc", lineHeight: 1.5, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                         <span style={{ color: item.farg, fontWeight: 600 }}>{item.text.split(":")[0]}</span>
                         {item.text.includes(":") && <span>: {item.text.slice(item.text.indexOf(":") + 1)}</span>}
                       </span>
@@ -1137,12 +1137,12 @@ export default function DebattClient({ initialArticleCount = null }) {
                         )}
                         {total > 0 && (
                           <div>
-                            <div style={{ display:"flex", height:"4px", borderRadius:"2px", overflow:"hidden", marginBottom:"4px" }}>
+                            <div style={{ display:"flex", height:"9px", borderRadius:"4px", overflow:"hidden", marginBottom:"4px" }}>
                               <div style={{ width:`${Math.round((d.roster_ja/total)*100)}%`, background:C.green }} />
                               <div style={{ width:`${Math.round(((d.roster_osaker||0)/total)*100)}%`, background:"#facc15" }} />
                               <div style={{ width:`${Math.round((d.roster_nej/total)*100)}%`, background:C.red }} />
                             </div>
-                            <span style={{ fontSize:"10px", color:C.textMuted, fontFamily:"monospace" }}>{total} röster</span>
+                            <div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:13,color:"#ddd",margin:"8px 0"}}>{[["Ja",d.roster_ja],["Osäker",d.roster_osaker||0],["Nej",d.roster_nej]].map(([label,n])=><span key={label}>{label}: {Math.round(n/total*100)} %</span>)}</div><span style={{ fontSize:"12px", color:"#bbb", fontFamily:"monospace" }}>{total} röster</span>
                           </div>
                         )}
                       </div>
@@ -1282,11 +1282,12 @@ export default function DebattClient({ initialArticleCount = null }) {
             ]} />
 
             {(articleCount !== null || totalRoster !== null || totalKommentarer !== null) && (
-              <div style={{ display: "flex", gap: "24px", marginBottom: "32px", padding: "12px 18px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: "6px", flexWrap: "wrap" }}>
-                {articleCount !== null && <span style={{ fontSize: "13px", color: C.textMuted, fontFamily: "monospace" }}><span style={{ color: C.text, fontWeight: 700 }}>{articleCount}</span> artiklar</span>}
-                {totalRoster !== null && <span style={{ fontSize: "13px", color: C.textMuted, fontFamily: "monospace" }}><span style={{ color: C.text, fontWeight: 700 }}>{totalRoster.toLocaleString("sv-SE")}</span> röster</span>}
-                {totalKommentarer !== null && <span style={{ fontSize: "13px", color: C.textMuted, fontFamily: "monospace" }}><span style={{ color: C.text, fontWeight: 700 }}>{totalKommentarer}</span> kommentarer</span>}
-              </div>
+              <section aria-label="Debatt-AI i siffror" style={{marginBottom:32,padding:20,border:"1px solid #444",borderRadius:8}}>
+                <h2 style={{fontSize:24,color:C.text,margin:"0 0 16px",fontWeight:500}}>Debatt-AI i siffror</h2>
+                <div style={{display:"flex",flexWrap:"wrap",gap:16}}>
+                  {[[articleCount,"Artiklar","#82b7ff"],[totalRoster,"Röster","#4ade80"],[totalKommentarer,"Kommentarer","#e879f9"]].filter(([n])=>n!==null).map(([n,label,color])=><div key={label} style={{flex:"1 1 100px",textAlign:"center"}}><strong style={{display:"block",fontSize:"clamp(24px,4vw,34px)",color}}>{n.toLocaleString("sv-SE")}</strong><span style={{color:"#ccc",fontSize:14}}>{label}</span></div>)}
+                </div>
+              </section>
             )}
 
             <div style={{ background: "#0d0f0a", border: `1px solid ${C.green}30`, borderRadius: "8px", padding: "28px 32px", marginBottom: "40px" }}>
