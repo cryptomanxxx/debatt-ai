@@ -41,6 +41,20 @@ async function fetchSenasteChattDebatt() {
   return data?.[0] || null;
 }
 
+// Hämta befintliga omslag i en batch, utan att ändra historiska artiklar.
+async function medReplikbilder(rows) {
+  const ids = [...new Set(rows.filter(a => !a.bild_url && a.parent_id && artikeltyp(a) === "replik").map(a => Number(a.parent_id)).filter(n => Number.isSafeInteger(n) && n > 0))];
+  if (!ids.length) return rows;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/artiklar?select=id,bild_url&id=in.(${ids.join(",")})`, {
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+    });
+    if (!res.ok) return rows;
+    const parents = new Map((await res.json()).map(a => [Number(a.id), a.bild_url]));
+    return rows.map(a => !a.bild_url && artikeltyp(a) === "replik" && parents.get(Number(a.parent_id)) ? {...a, bild_url: parents.get(Number(a.parent_id))} : a);
+  } catch { return rows; }
+}
+
 async function fetchSenasteTyp(typ) {
   const res = await fetch(`${SB_URL}/rest/v1/artiklar?${senasteArtikelQuery(typ)}`, {
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
@@ -48,7 +62,7 @@ async function fetchSenasteTyp(typ) {
   if (!res.ok) throw new Error("Supabase " + res.status);
   const rows = await res.json();
   if (!Array.isArray(rows) || rows.some(a => artikeltyp(a) !== typ)) throw new Error("Felaktig artikeltypspartition");
-  return rows;
+  return typ === "replik" ? medReplikbilder(rows) : rows;
 }
 
 async function fetchSenasteNyhet() { return fetchSenasteTyp("nyhet"); }
@@ -125,7 +139,7 @@ async function fetchTrending() {
     { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
   );
   if (!res.ok) throw new Error("Supabase " + res.status);
-  return res.json();
+  return medReplikbilder(await res.json());
 }
 
 async function fetchTrendingTopics() {
