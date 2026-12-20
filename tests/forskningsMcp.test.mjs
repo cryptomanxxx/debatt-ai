@@ -9,10 +9,10 @@ const ASTRO = "debatt-ai-open-astronomy-lab";
 const ROBOT_KEY = "r".repeat(64), ASTRO_KEY = "a".repeat(64);
 const issuer = "https://issuer.example.invalid";
 const grants = [
-  { subject: "owner", clientId: "robot-client", repos: [ROBOT], scopes: ["research:submit","research:publish"] },
-  { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], scopes: ["research:submit"] },
+  { subject: "owner", clientId: "robot-client", repos: [ROBOT], writeRepos: [ROBOT], scopes: ["research:submit","research:publish"] },
+  { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], writeRepos: [ASTRO], scopes: ["research:submit"] },
 ];
-const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_PUBLISH_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
   RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
   RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -198,4 +198,48 @@ test("RFC 9068 profile is explicit; ID tokens and overlong lifetimes fail closed
     bearer: await token({iat:now,exp:now+3600}, privateKey, {alg:"RS256",typ:"application/at+jwt"})
   });
   assert.equal(valid.response.status, 200);
+});
+
+
+test("submission pilot preserves both read identities but restricts writes to one lab; publication requires separate opt-in", async () => {
+  const pilotGrant = { subject: "owner", clientId: "robot-client", repos: [ROBOT, ASTRO],
+    writeRepos: [ROBOT], scopes: ["research:read","research:submit","research:publish"] };
+  const pilotEnv = { ...env, RESEARCH_MCP_GRANTS: JSON.stringify([pilotGrant]), RESEARCH_MCP_PUBLISH_ENABLED: undefined };
+  const bearer = await token({ scope: "research:read research:submit research:publish" });
+  const f = fixture();
+  const opts = {env:pilotEnv,bearer,fixture:f};
+  assert.deepEqual(protectedResource(readMcpConfig(pilotEnv)).scopes_supported, ["research:read","research:submit"]);
+  assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name), ["list_research_agents","preview_article"]);
+  const agents = content(await tool("list_research_agents",{},opts));
+  assert.deepEqual(agents.agents.map(a=>a.repo), [ROBOT,ASTRO]);
+  assert.deepEqual(agents.scopes, ["research:read","research:submit"]);
+  const denied = await tool("preview_article",{...previewArgs,repo:ASTRO},opts);
+  assert.equal(content(denied).status,403);
+  const draft = content(await tool("preview_article", previewArgs, opts));
+  assert.equal(draft.publicerad,false);
+  assert.equal(f.calls.length,1);
+  const publish = await tool("publish_article",{repo:ROBOT,godkannande:draft.godkannande},opts);
+  assert.ok(publish.result.error || publish.result.result.isError);
+  assert.equal(f.calls.length,1);
+  for (const invalid of [undefined, [], ["unknown"], [ASTRO, "unknown"], ROBOT]) {
+    const bad = {...pilotEnv, RESEARCH_MCP_GRANTS:JSON.stringify([{...pilotGrant,writeRepos:invalid}])};
+    assert.equal(readMcpConfig(bad),null);
+    assert.equal((await rpc("tools/list",{}, {...opts,env:bad})).response.status,503);
+  }
+  for (const flag of [undefined,"false","TRUE","1"]) {
+    assert.deepEqual(protectedResource(readMcpConfig({...pilotEnv,RESEARCH_MCP_PUBLISH_ENABLED:flag})).scopes_supported, ["research:read","research:submit"]);
+  }
+  const masterOff = {...pilotEnv, RESEARCH_MCP_WRITES_ENABLED:undefined, RESEARCH_MCP_PUBLISH_ENABLED:"true"};
+  assert.deepEqual(protectedResource(readMcpConfig(masterOff)).scopes_supported, ["research:read"]);
+  assert.deepEqual((await rpc("tools/list",{}, {...opts,env:masterOff})).result.result.tools.map(t=>t.name), ["list_research_agents"]);
+  assert.equal(f.calls.length,1);
+});
+
+test("existing read-only production grant needs no writeRepos and remains read-only with both switches on", async () => {
+  const grant = {subject:"owner",clientId:"robot-client",repos:[ROBOT,ASTRO],scopes:["research:read"]};
+  const bearer = await token({scope:"research:read research:submit research:publish"});
+  const opts = {env:{...env,RESEARCH_MCP_GRANTS:JSON.stringify([grant])},bearer};
+  assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name),["list_research_agents"]);
+  assert.deepEqual(content(await tool("list_research_agents",{},opts)).agents.map(a=>a.repo),[ROBOT,ASTRO]);
+  assert.equal((await tool("preview_article",previewArgs,opts)).calls.length,0);
 });

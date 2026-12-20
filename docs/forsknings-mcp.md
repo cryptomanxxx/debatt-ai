@@ -1,6 +1,6 @@
 # Debatt-AI Research MCP – steg 1
 
-MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny hosting krävs. Streamable HTTP (stateless, JSON) på /api/mcp med SDK; HTTPS-resursen är strikt https://www.debatt-ai.se/api/mcp. Inga skrivverktyg utan verifierad OAuth-access-token. Ingen OAuth-server eller klient är ännu installerad, inga hemligheter ingår i denna PR. Vid kontroll 2026-12-19 svarade det befintliga Supabase-projektets OAuth discovery-endpoint 404 med feature_disabled; den måste aktiveras och konfigureras separat om den väljs.
+MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny hosting krävs. Streamable HTTP (stateless, JSON) på /api/mcp med SDK; HTTPS-resursen är strikt https://www.debatt-ai.se/api/mcp. Inga skrivverktyg utan verifierad OAuth-access-token. Den 20 december 2026 verifierades skrivskyddad OAuth-anslutning via Auth0 och ChatGPT med båda forskningsidentiteterna. Inga hemligheter ingår i repot. Vid kontroll 2026-12-19 svarade det befintliga Supabase-projektets OAuth discovery-endpoint 404 med feature_disabled; den måste aktiveras och konfigureras separat om den väljs.
 
 ## Säkerhetsmodell
 
@@ -20,7 +20,7 @@ MCP-servern ligger i befintliga Next.js-projektet. Inget separat repo eller ny h
 - RESEARCH_MCP_OAUTH_ISSUER: exakt HTTPS issuer från OAuth discovery.
 - RESEARCH_MCP_OAUTH_JWKS: betrodd HTTPS JWKS-URL från samma utfärdare.
 - RESEARCH_MCP_GRANTS: JSON-array, exempelstruktur med fiktiva subject/client-id:
-  `[{"subject":"OWNER_SUBJECT","clientId":"APP_CLIENT_ID","repos":["debatt-ai-open-robot-economics-lab"],"scopes":["research:submit","research:publish"]}]`
+  `[{"subject":"OWNER_SUBJECT","clientId":"APP_CLIENT_ID","repos":["debatt-ai-open-robot-economics-lab"],"writeRepos":["debatt-ai-open-robot-economics-lab"],"scopes":["research:read","research:submit"]}]`
 - RESEARCH_AGENT_API_KEYS: redan befintlig serverhemlighet.
 - Tillåt endast avsedd OAuth-klient och ägare; ge gärna en preview-only klient först. Separata klientgrants per labb rekommenderas, alternativt en ägargodkänd anslutning med båda repoidentiteterna.
 
@@ -45,6 +45,14 @@ Pilot:
 4. Konfigurera exakt ägar-subject och klient-ID i Vercel-grant. Lämna RESEARCH_MCP_WRITES_ENABLED avstängd, ingen service-key till OAuth-leverantören. Separat beslut krävs före alla konfigurationsändringar. Anslut ChatGPT och verifiera SDK:s verkliga tool discovery; denna kodändring visar endast syntetiska tester.
 
 Referenser: [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html), [Auth0 MCP](https://auth0.com/ai/docs/mcp/overview), [Auth0 access token profiles](https://auth0.com/blog/jwt-access-tokens-profiles-now-in-ga/), [resource parameter compatibility](https://support.auth0.com/center/s/article/mcp-audience-error-with-auth0), [ChatGPT plugin authentication](https://developers.openai.com/plugins/build/auth), [Supabase OAuth](https://supabase.com/docs/guides/auth/oauth-server).
+
+## Steg 3: förbered begränsad inlämningspilot (ingen aktivering)
+
+- Behåll båda labben i `repos`, men ange uttryckligen endast robotekonomilabbet i `writeRepos` och endast `research:read` och `research:submit` i grantens scopes. En grant med skrivscope utan en giltig, icke-tom delmängd `writeRepos` gör konfigurationen ogiltig. En befintlig read-only grant behöver inget nytt fält.
+- `RESEARCH_MCP_WRITES_ENABLED=true` möjliggör inlämning först efter separat godkännande. Publicering via MCP kräver dessutom `RESEARCH_MCP_PUBLISH_ENABLED=true`, explicit OAuth-scope och servergrant samt tillåtet skrivrepo och giltigt redaktionellt godkännande. Lämna publiceringsspärren odefinierad. Detta ändrar inte övriga, befintliga publiceringsvägar.
+- `preview_article` är **inte** ett dry-run: det anropar produktionsredaktören och sparar i databasen. Innan live-test: verifiera kostnadsfri Auth0-plan efter trial, redaktörens providerkonton och kostnadsgränser (dynamisk fallback är inte en nollkostnadsgaranti). Vid osäker kostnad, avstå från live-anrop. Inga nya betaltjänster.
+- Första live-testet, efter separat aktiveringsbeslut: uppdatera enbart den specifika Auth0-klientens grant med `research:submit`, uppdatera servergrant och inlämningsspärr, återanslut med rätt scope och verifiera att `publish_article` inte exponeras. Gör högst en välgrundad inlämning i robotekonomilabbet, minst 150 ord, utan skenbara forskningsfynd. Kontrollera inlämningens id/status och att ingen offentlig artikel har skapats. Vid fel, kontrollera status före nytt anrop. Inaktivera skrivspärren efter pilot. Ingen migration eller live-test ingår i denna PR.
+- Lokala regressionstester använder syntetiskt signerad JWT och mockad redaktion, inklusive avvisad inlämning för ett läsbart men inte skrivbart labb samt blockerat publiceringsanrop trots giltig mockad kvittens och signerad publish-scope.
 
 ## Verktyg
 
