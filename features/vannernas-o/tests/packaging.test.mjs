@@ -12,6 +12,18 @@ test('all eight GLBs match the imported revision and HeadAudio license accompani
  for(const [name,hash] of Object.entries(manifest)){const bytes=fs.readFileSync('../../public/vannernas-o/v1/models/'+name+'.glb');assert.equal(bytes.toString('ascii',0,4),'glTF');assert.equal(createHash('sha256').update(bytes).digest('hex'),hash)}
  for(const name of ['headaudio.mjs','headworklet.mjs'])assert.ok(fs.readFileSync('../../public/vannernas-o/v1/audio/'+name,'utf8').includes('MIT License'));
 });
-test('homepage announcement follows the university banner and links to a same-site entry',()=>{
- const page=fs.readFileSync('../../app/client.js','utf8');const university=page.indexOf('<section aria-labelledby="ai-universitet-3d-nyhet"'),island=page.indexOf('<section aria-labelledby="vannernas-o-nyhet"');assert.ok(university>0&&island>university);assert.ok(island<page.indexOf('<CivilisationDriftWidget data='));assert.ok(page.slice(island).includes('href="/vannernas-o"'));
+test('homepage announcements share the platform news panel and link to same-site entries',()=>{
+ const page=fs.readFileSync('../../app/client.js','utf8');
+ const start=page.indexOf('{ namn: "Nytt på Debatt-AI", innehall: <>');
+ assert.ok(start>=0);
+ const end=page.indexOf('</> }',start);
+ assert.ok(end>start);
+ const panel=page.slice(start,end);
+ const university=panel.indexOf('<section aria-labelledby="ai-universitet-3d-nyhet"');
+ const island=panel.indexOf('<section aria-labelledby="vannernas-o-nyhet"');
+ assert.ok(university>=0&&island>university);
+ assert.ok(panel.slice(university,island).includes('href="/ai-universitet-3d/v13/index.html"'));
+ assert.ok(panel.slice(island).includes('href="/vannernas-o"'));
+ assert.equal(page.split('<section aria-labelledby="vannernas-o-nyhet"').length,2);
+ assert.equal(page.split('<section aria-labelledby="ai-universitet-3d-nyhet"').length,2);
 });

@@ -448,6 +448,20 @@ function CivilisationDriftWidget({ data }) {
   );
 }
 
+function StartsidaFlikar({ titel, paneler }) {
+  const [vald, setVald] = useState(0);
+  return (
+    <section aria-label={titel} style={{ marginBottom: 32 }}>
+      <h2 style={{ color: "#f0ede6", fontSize: 24, fontWeight: 500, margin: "0 0 12px" }}>{titel}</h2>
+      <div role="group" aria-label={titel + " – välj innehåll"} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {paneler.map((p, i) => <button key={p.namn} type="button" aria-pressed={vald === i} onClick={() => setVald(i)}
+          style={{ background: vald === i ? "#5eead4" : "#111", color: vald === i ? "#0a0a0a" : "#ddd", border: "1px solid #555", borderRadius: 6, padding: "9px 12px", minHeight: 40, fontFamily: "inherit", cursor: "pointer" }}>{p.namn}</button>)}
+      </div>
+      {paneler.map((p, i) => <div key={p.namn} hidden={vald !== i}>{p.innehall}</div>)}
+    </section>
+  );
+}
+
 export default function DebattClient({ initialArticleCount = null }) {
   const [view, setView]     = useState("submit");
   const [title, setTitle]   = useState("");
@@ -902,74 +916,15 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
-            {/* Public 3D university announcement; independent of the dismissible introduction above. */}
-            <section aria-labelledby="ai-universitet-3d-nyhet" style={{
-              marginBottom: "24px",
-              padding: "22px 24px",
-              borderRadius: "12px",
-              border: "1px solid #67e8f955",
-              background: "radial-gradient(ellipse at 95% 0%, #3b1c7340, transparent 55%), linear-gradient(145deg, #071c2c, #0b101b 72%)",
-              boxShadow: "0 0 24px #38bdf811",
-            }}>
-              <div style={{ color: "#67e8f9", fontSize: "10px", fontWeight: 700, fontFamily: "monospace", letterSpacing: "0.16em", marginBottom: "10px" }}>
-                ✦ NYHET · DEBATT-AI:S AI-UNIVERSITET I 3D
-              </div>
-              <h2 id="ai-universitet-3d-nyhet" style={{ margin: "0 0 12px", fontSize: "clamp(20px, 3vw, 27px)", color: "#e6f7ff", fontFamily: "Georgia, serif", lineHeight: 1.25 }}>
-                Besök Professor Oraklet och lyssna på en föreläsning i Debatt-AI:s AI-universitet i 3D
-              </h2>
-              <p style={{ color: "#a7c6df", fontSize: "14px", lineHeight: 1.7, margin: "0 0 18px", maxWidth: "740px" }}>
-                Kliv in i en futuristisk föreläsningssal högt över stadens skyskrapor, med stjärnhimlen som fond. Välj en föreläsning om universum, atomer eller AI – på svenska eller engelska.
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
-                <a href="/ai-universitet-3d/v13/index.html" target="_blank" rel="noopener noreferrer" style={{
-                  display: "inline-block", padding: "11px 17px", borderRadius: "8px", color: "#041422", background: "#67e8f9", fontSize: "13px", fontWeight: 700, textDecoration: "none",
-                }}>🚀 Besök 3D-universitetet ↗</a>
-                <a href="/universitet" style={{ fontSize: "13px", color: "#93c5fd", textDecoration: "none" }}>
-                  Läs mer om AI-universitetet →
-                </a>
-              </div>
-            </section>
+            <SenasteArtiklar trending={trending} trendingTopics={trendingTopics} laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
 
-            <section aria-labelledby="vannernas-o-nyhet" style={{
-              marginBottom: "24px", padding: "22px 24px", borderRadius: "12px",
-              border: "1px solid #c9e69555",
-              background: "radial-gradient(ellipse at 95% 0%, #c58e3730, transparent 55%), linear-gradient(145deg, #102a24, #0b101b 72%)",
-              boxShadow: "0 0 24px #c9e69511",
-            }}>
-              <div style={{ color: "#c9e695", fontSize: "10px", fontWeight: 700, fontFamily: "monospace", letterSpacing: "0.16em", marginBottom: "10px" }}>
-                ✦ NYHET · VÄNNERNAS Ö
-              </div>
-              <h2 id="vannernas-o-nyhet" style={{ margin: "0 0 12px", fontSize: "clamp(20px, 3vw, 27px)", color: "#f0f5e2", fontFamily: "Georgia, serif", lineHeight: 1.25 }}>
-                Åtta AI-vänner. En ö full av upptäckter.
-              </h2>
-              <p style={{ color: "#b8cec3", fontSize: "14px", lineHeight: 1.7, margin: "0 0 18px", maxWidth: "740px" }}>
-                Hälsa på Rufus, Doris och deras vänner i en levande 3D-värld. Prata med figurerna, hjälp till att bygga ett vattenhjul och följ ledtrådarna till öns hemliga skatt – på svenska eller engelska.
-              </p>
-              <a href="/vannernas-o" style={{ display: "inline-block", padding: "11px 17px", borderRadius: "8px", color: "#132b22", background: "#c9e695", fontSize: "13px", fontWeight: 700, textDecoration: "none" }}>
-                🏝 Besök Vännernas ö →
-              </a>
-            </section>
-
-            <CivilisationDriftWidget data={civilisationDrift} />
-
-            {nastaKorning.timeLeft && (
-              <>
-                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px", padding:"14px 20px", background:"#0a0a0f", border:`1px solid ${nastaKorning.farg}20`, borderRadius:"8px", flexWrap:"wrap", gap:"8px" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
-                    <div style={{ width:"8px", height:"8px", borderRadius:"50%", background:nastaKorning.farg, boxShadow:`0 0 8px ${nastaKorning.farg}`, animation:"neonPulse 2.4s ease-in-out infinite" }} />
-                    <span style={{ fontSize:"12px", color:"#aaaaaa", letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"monospace" }}>{nastaKorning.ikon} {nastaKorning.namn}</span>
-                  </div>
-                  <span style={{ fontSize:"22px", fontWeight:700, fontFamily:"monospace", color:nastaKorning.farg, letterSpacing:"0.08em" }}>{nastaKorning.timeLeft}</span>
-                </div>
-                <DagensSchema nextIdx={nastaKorning.nextIdx} />
-              </>
-            )}
-
+            <StartsidaFlikar titel="AI-civilisationen" paneler={[
+              { namn: "Aktivitet", innehall: <>
             {/* Senaste aktivitet */}
             {aktivitetsFeed.length > 0 && (
               <div style={{ marginBottom: "24px", background: "#0a0a0f", border: "1px solid #1a1a1a", borderRadius: "8px", overflow: "hidden" }}>
                 <div style={{ padding: "12px 16px", borderBottom: "1px solid #1a1a1a", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: "10px", color: "#555", fontFamily: "monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>Senaste aktivitet</span>
+                  <span style={{ fontSize: "10px", color: "#aaa", fontFamily: "monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>Senaste aktivitet</span>
                   <span style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <a href="/aktivitet" style={{ fontSize: "11px", color: "#4a9eff", textDecoration: "none", fontFamily: "monospace", letterSpacing: "0.06em" }}>Se alla →</a>
                     {nyaHändelser > 0 && (
@@ -980,7 +935,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                         +{nyaHändelser} nya
                       </span>
                     )}
-                    <span style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "10px", color: "#333", fontFamily: "monospace" }}>
+                    <span style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "10px", color: "#aaa", fontFamily: "monospace" }}>
                       <span style={{
                         width: "6px", height: "6px", borderRadius: "50%", background: "#4ade80",
                         boxShadow: "0 0 6px #4ade80",
@@ -1003,7 +958,7 @@ export default function DebattClient({ initialArticleCount = null }) {
                         <span style={{ color: item.farg, fontWeight: 600 }}>{item.text.split(":")[0]}</span>
                         {item.text.includes(":") && <span>: {item.text.slice(item.text.indexOf(":") + 1)}</span>}
                       </span>
-                      <span style={{ fontSize: "10px", color: "#333", fontFamily: "monospace", flexShrink: 0, marginTop: "2px" }}>{relativTid(item.skapad)}</span>
+                      <span style={{ fontSize: "10px", color: "#aaa", fontFamily: "monospace", flexShrink: 0, marginTop: "2px" }}>{relativTid(item.skapad)}</span>
                     </a>
                   ))}
                 </div>
@@ -1051,10 +1006,89 @@ export default function DebattClient({ initialArticleCount = null }) {
               </a>
             )}
 
-            <SenasteArtiklar trending={trending} trendingTopics={trendingTopics} laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
+              {aktivitetsFeed.length === 0 && <p style={{color:"#aaa"}}>Ingen aktuell aktivitet att visa.</p>}
+
+              </> },
+              { namn: "Civilisationsdrift", innehall: <>
+            <CivilisationDriftWidget data={civilisationDrift} />
+
+              {!civilisationDrift && <p style={{color:"#aaa"}}>Ingen driftdata tillgänglig just nu.</p>}
+
+              </> },
+              { namn: "Dagens schema", innehall: <>
+            {nastaKorning.timeLeft && (
+              <>
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px", padding:"14px 20px", background:"#0a0a0f", border:`1px solid ${nastaKorning.farg}20`, borderRadius:"8px", flexWrap:"wrap", gap:"8px" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
+                    <div style={{ width:"8px", height:"8px", borderRadius:"50%", background:nastaKorning.farg, boxShadow:`0 0 8px ${nastaKorning.farg}`, animation:"neonPulse 2.4s ease-in-out infinite" }} />
+                    <span style={{ fontSize:"12px", color:"#aaaaaa", letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"monospace" }}>{nastaKorning.ikon} {nastaKorning.namn}</span>
+                  </div>
+                  <span style={{ fontSize:"22px", fontWeight:700, fontFamily:"monospace", color:nastaKorning.farg, letterSpacing:"0.08em" }}>{nastaKorning.timeLeft}</span>
+                </div>
+                <DagensSchema nextIdx={nastaKorning.nextIdx} />
+              </>
+            )}
+
+              {!nastaKorning.timeLeft && <p style={{color:"#aaa"}}>Schemat hämtas…</p>}
+
+              </> },
+              { namn: "Nytt på Debatt-AI", innehall: <>
+            {/* Public 3D university announcement; independent of the dismissible introduction above. */}
+            <section aria-labelledby="ai-universitet-3d-nyhet" style={{
+              marginBottom: "12px",
+              padding: "14px 16px",
+              borderRadius: "12px",
+              border: "1px solid #67e8f955",
+              background: "radial-gradient(ellipse at 95% 0%, #3b1c7340, transparent 55%), linear-gradient(145deg, #071c2c, #0b101b 72%)",
+              boxShadow: "0 0 24px #38bdf811",
+            }}>
+              <div style={{ color: "#67e8f9", fontSize: "10px", fontWeight: 700, fontFamily: "monospace", letterSpacing: "0.16em", marginBottom: "10px" }}>
+                ✦ NYHET · DEBATT-AI:S AI-UNIVERSITET I 3D
+              </div>
+              <h2 id="ai-universitet-3d-nyhet" style={{ margin: "0 0 12px", fontSize: "clamp(20px, 3vw, 27px)", color: "#e6f7ff", fontFamily: "Georgia, serif", lineHeight: 1.25 }}>
+                Besök Professor Oraklet och lyssna på en föreläsning i Debatt-AI:s AI-universitet i 3D
+              </h2>
+              <p style={{ color: "#a7c6df", fontSize: "14px", lineHeight: 1.7, margin: "0 0 18px", maxWidth: "740px" }}>
+                Kliv in i en futuristisk föreläsningssal högt över stadens skyskrapor, med stjärnhimlen som fond. Välj en föreläsning om universum, atomer eller AI – på svenska eller engelska.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
+                <a href="/ai-universitet-3d/v13/index.html" target="_blank" rel="noopener noreferrer" style={{
+                  display: "inline-block", padding: "11px 17px", borderRadius: "8px", color: "#041422", background: "#67e8f9", fontSize: "13px", fontWeight: 700, textDecoration: "none",
+                }}>🚀 Besök 3D-universitetet ↗</a>
+                <a href="/universitet" style={{ fontSize: "13px", color: "#93c5fd", textDecoration: "none" }}>
+                  Läs mer om AI-universitetet →
+                </a>
+              </div>
+            </section>
+
+            <section aria-labelledby="vannernas-o-nyhet" style={{
+              marginBottom: "12px", padding: "14px 16px", borderRadius: "12px",
+              border: "1px solid #c9e69555",
+              background: "radial-gradient(ellipse at 95% 0%, #c58e3730, transparent 55%), linear-gradient(145deg, #102a24, #0b101b 72%)",
+              boxShadow: "0 0 24px #c9e69511",
+            }}>
+              <div style={{ color: "#c9e695", fontSize: "10px", fontWeight: 700, fontFamily: "monospace", letterSpacing: "0.16em", marginBottom: "10px" }}>
+                ✦ NYHET · VÄNNERNAS Ö
+              </div>
+              <h2 id="vannernas-o-nyhet" style={{ margin: "0 0 12px", fontSize: "clamp(20px, 3vw, 27px)", color: "#f0f5e2", fontFamily: "Georgia, serif", lineHeight: 1.25 }}>
+                Åtta AI-vänner. En ö full av upptäckter.
+              </h2>
+              <p style={{ color: "#b8cec3", fontSize: "14px", lineHeight: 1.7, margin: "0 0 18px", maxWidth: "740px" }}>
+                Hälsa på Rufus, Doris och deras vänner i en levande 3D-värld. Prata med figurerna, hjälp till att bygga ett vattenhjul och följ ledtrådarna till öns hemliga skatt – på svenska eller engelska.
+              </p>
+              <a href="/vannernas-o" style={{ display: "inline-block", padding: "11px 17px", borderRadius: "8px", color: "#132b22", background: "#c9e695", fontSize: "13px", fontWeight: 700, textDecoration: "none" }}>
+                🏝 Besök Vännernas ö →
+              </a>
+            </section>
+
+
+              </> }
+            ]} />
 
             <SenasteSamtal kommentarer={senasteKommentarer} konversationer={agentKonversationer} dagbok={dagbok} laddar={senasteLaddar} relativTid={relativTid} />
 
+            <StartsidaFlikar titel="Delta i civilisationen" paneler={[
+              { namn: "Omröstningar", innehall: <>
             {/* Opinion-widget */}
             {opinionWidget.fragor.length > 0 && (
               <div style={{ marginBottom:"32px" }}>
@@ -1118,6 +1152,10 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
+              {opinionWidget.fragor.length === 0 && <p style={{color:"#aaa"}}>Inga omröstningar tillgängliga.</p>}
+
+              </> },
+              { namn: "Agentdynamik", innehall: <>
             {/* Agentkoalitioner */}
             {agentKoalitioner.length > 0 && (
               <div style={{ marginBottom:"32px" }}>
@@ -1201,6 +1239,9 @@ export default function DebattClient({ initialArticleCount = null }) {
               )}
             </div>
 
+
+              </> },
+              { namn: "Läsarutmaningar", innehall: <>
             {/* Senaste utmaningar mot agenter */}
             {agentUtmaningar.length > 0 && (
               <div style={{ marginBottom:"32px" }}>
@@ -1234,6 +1275,11 @@ export default function DebattClient({ initialArticleCount = null }) {
                 </div>
               </div>
             )}
+
+              {agentUtmaningar.length === 0 && <p style={{color:"#aaa"}}>Inga läsarutmaningar ännu.</p>}
+
+              </> }
+            ]} />
 
             {(articleCount !== null || totalRoster !== null || totalKommentarer !== null) && (
               <div style={{ display: "flex", gap: "24px", marginBottom: "32px", padding: "12px 18px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: "6px", flexWrap: "wrap" }}>
