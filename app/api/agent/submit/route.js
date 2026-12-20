@@ -299,6 +299,13 @@ export async function POST(req) {
     return Response.json({ fel: "Fältet 'artikel' saknas eller är tomt" }, { status: 400 });
   }
 
+  // Repliker måste ha en HTTPS-profilbild innan redaktionell bedömning.
+  if (parent_id != null || nyhetskalla?.typ === "replik" || /^Replik:/i.test(rubrik.trim())) {
+    let giltigBild = false;
+    try { giltigBild = typeof bild_url === "string" && new URL(bild_url).protocol === "https:"; } catch {}
+    if (!giltigBild) return Response.json({fel:"Repliker kräver en giltig HTTPS-profilbild."},{status:400});
+  }
+
   // Validate word count
   const wordCount = artikel.trim().split(/\s+/).length;
   if (wordCount < MIN_WORDS) {
