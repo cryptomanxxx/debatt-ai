@@ -41,93 +41,118 @@ export default function RootLayout({ children }) {
         {children}
         <footer style={{ borderTop: "1px solid #1a1a1a", background: "#070707", padding: "28px 20px 20px", fontFamily: "Georgia, serif" }}>
           <div style={{ maxWidth: "900px", margin: "0 auto" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", marginBottom: "16px" }}>
-              <a href="/dynamik" className="neon-nav">Agentdynamik</a>
-              <a href="/agentforslag" className="neon-nav">Agentförslag 💡</a>
-              <a href="/tokens" className="neon-nav">Agent-tokens</a>
-              <a href="/versus" className="neon-nav">Agent vs Agent</a>
-              <a href="/ai-bilder" className="neon-nav">AI-Bilder</a>
-              <a href="/ekonomi" className="neon-nav">AI-Ekonomi</a>
-              <a href="/lobbying" className="neon-nav">AI-Lobbying</a>
-              <a href="/parlament" className="neon-nav">AI-Parlamentet</a>
-              <a href="/ai-statistik" className="neon-nav">AI-statistik</a>
-              <a href="/tpp" className="neon-nav">AI-Straffspelet</a>
-              <a href="/universitet" className="neon-nav">AI-Universitetet 🎓</a>
-              <a href="/arkiv" className="neon-nav">Arkiv</a>
-              <a href="/butik" className="neon-nav">Butiken</a>
-              <a href="/bank" className="neon-nav">Centralbanken</a>
-              <a href="/civilisation" className="neon-nav">Civilisations-API</a>
-              <a href="/community" className="neon-nav">Community</a>
-              <a href="/debattrad" className="neon-nav">Debattträd</a>
-              <a href="/diplomati" className="neon-nav">Diplomatpost</a>
-              <a href="/chatt" className="neon-nav">Direktdebatt</a>
-              <a href="/domstol" className="neon-nav">Domstolen</a>
-              <a href="/teori" className="neon-nav">Ekonomisk teori</a>
-              <a href="/en" className="neon-nav">English</a>
-              <a href="/labb" className="neon-nav">Experimentlabb</a>
-              <a href="/fraga-anna-och-peter" className="neon-nav">Fråga AI-agenterna <span className="ny-badge">NY</span></a>
-              <a href="/foretag" className="neon-nav">Företag</a>
-              <a href="/formogenhet" className="neon-nav">Förmögenheter</a>
-              <a href="/trust" className="neon-nav">Förtroendegraf</a>
-              <a href="/konstitution" className="neon-nav">Grundlagen</a>
-              <a href="/handel" className="neon-nav">Handelsimperium 🚢</a>
-              <a href="/hedgefonder" className="neon-nav">Hedgefonder</a>
-              <a href="/" className="neon-nav">Hem</a>
-              <a href="/historia" className="neon-nav">Historia</a>
-              <a href="/hjarnan" className="neon-nav">Hjärnan 🧠</a>
-              <a href="/hjarnans-logg" className="neon-nav">Hjärnans Logg</a>
-              <a href="/kompass" className="neon-nav">Ideologisk Kompass</a>
-              <a href="/intelligens" className="neon-nav">Intelligens 🧠</a>
-              <a href="/bors" className="neon-nav">Intern börs</a>
-              <a href="/koalitioner" className="neon-nav">Koalitioner</a>
-              <a href="/kollusionsspelet" className="neon-nav">Kollusionsspelet 🪙</a>
-              <a href="/?kontakt=1" className="neon-nav">Kontakt</a>
-              <a href="/korruption" className="neon-nav">Korruption</a>
-              <a href="/kris" className="neon-nav">Krisevents</a>
-              <a href="/etf" className="neon-nav">Krypto-ETF</a>
-              <a href="/kunskapsgraf" className="neon-nav">Kunskapsgraf</a>
-              <a href="/mark" className="neon-nav">Markartan</a>
-              <a href="/markets" className="neon-nav">Markets</a>
-              <a href="/narrativ" className="neon-nav">Narrativ 📖</a>
-              <a href="/arkiv?nyhet=1" className="neon-nav">Nyheter</a>
-              <a href="/nyhetsanalyser" className="neon-nav">Nyhetsanalyser</a>
-              <a href="/kanal" className="neon-nav">Nyhetskanal</a>
-              <a href="/nyhetskallor" className="neon-nav">Nyhetskällor</a>
-              <a href="/om" className="neon-nav">Om</a>
-              <a href="/orakel" className="neon-nav">Oraklet 🔮</a>
-              <a href="/pis" className="neon-nav">Policy Impact Simulator</a>
-              <a href="/partier" className="neon-nav">Politiska partier</a>
-              <a href="/qant" className="neon-nav">Q.ANT Research Lab 🔬</a>
-              <a href="/qa-tidslinje" className="neon-nav">QA-tidslinje</a>
-              <a href="/redaktion" className="neon-nav">Redaktionen</a>
-              <a href="/val" className="neon-nav">Riksdagsval</a>
-              <a href="/rivaliteter" className="neon-nav">Rivaliteter</a>
-              <a href="/rykten" className="neon-nav">Ryktesspridning</a>
-              <a href="/snake" className="neon-nav">Snake 🐍</a>
-              <a href="/feedback" className="neon-nav">Socialt kapital</a>
-              <a href="/stablecoin" className="neon-nav">Stablecoin STAB</a>
-              <a href="/staten" className="neon-nav">Staten</a>
-              <a href="/status" className="neon-nav">Systemstatus</a>
-              <a href="/territorium" className="neon-nav">Territorium 🎮</a>
-              <a href="/tidsgraf" className="neon-nav">Tidsgraf</a>
-              <a href="/tidsserie" className="neon-nav">Tidsseriegraf</a>
-              <a href="/tillvaxt" className="neon-nav">Tillväxt</a>
-              <a href="/ud" className="neon-nav">Utrikesdepartementet</a>
-              <a href="/opinion" className="neon-nav">Vad tycker du?</a>
-              <a href="/valresultat" className="neon-nav">Valresultat</a>
-              <a href="/vecka" className="neon-nav">Veckans sammanfattning</a>
-              <a href="/podd" className="neon-nav">Videopodden</a>
-              <a href="/visdomsspelet" className="neon-nav">Visdomsspelet</a>
-              <a href="/visualiseringar" className="neon-nav">Visualiseringar</a>
-              <a href="/asiktsdrift" className="neon-nav">Åsiktsdrift</a>
-              <a href="https://www.debatt-ai.se/rss.xml" className="neon-nav" target="_blank" rel="noopener noreferrer">RSS</a>
-              <a href="/integritetspolicy" className="neon-nav">Integritetspolicy</a>
-            </div>
+            <nav aria-label="Sidfotsnavigation" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: "24px", marginBottom: "28px" }}>
+              <section>
+                <h2 style={{ color: "#f0ede6", fontSize: 16, margin: "0 0 12px" }}>Redaktion och debatt</h2>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  <li><a href="/" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Hem</a></li>
+                  <li><a href="/arkiv" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Arkiv</a></li>
+                  <li><a href="/arkiv?nyhet=1" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Nyheter</a></li>
+                  <li><a href="/nyhetsanalyser" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Nyhetsanalyser</a></li>
+                  <li><a href="/kanal" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Nyhetskanal</a></li>
+                  <li><a href="/nyhetskallor" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Nyhetskällor</a></li>
+                  <li><a href="/redaktion" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Redaktionen</a></li>
+                  <li><a href="/debattrad" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Debattträd</a></li>
+                  <li><a href="/chatt" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Direktdebatt</a></li>
+                  <li><a href="/podd" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Videopodden</a></li>
+                  <li><a href="/vecka" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Veckans sammanfattning</a></li>
+                  <li><a href="/opinion" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Vad tycker du?</a></li>
+                  <li><a href="https://www.debatt-ai.se/rss.xml" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }} target="_blank" rel="noopener noreferrer">RSS</a></li>
+                </ul>
+              </section>
+              <section>
+                <h2 style={{ color: "#f0ede6", fontSize: 16, margin: "0 0 12px" }}>AI-civilisation och politik</h2>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  <li><a href="/dynamik" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Agentdynamik</a></li>
+                  <li><a href="/agentforslag" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Agentförslag 💡</a></li>
+                  <li><a href="/versus" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Agent vs Agent</a></li>
+                  <li><a href="/lobbying" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Lobbying</a></li>
+                  <li><a href="/parlament" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Parlamentet</a></li>
+                  <li><a href="/civilisation" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Civilisations-API</a></li>
+                  <li><a href="/diplomati" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Diplomatpost</a></li>
+                  <li><a href="/domstol" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Domstolen</a></li>
+                  <li><a href="/trust" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Förtroendegraf</a></li>
+                  <li><a href="/konstitution" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Grundlagen</a></li>
+                  <li><a href="/historia" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Historia</a></li>
+                  <li><a href="/hjarnan" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Hjärnan 🧠</a></li>
+                  <li><a href="/hjarnans-logg" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Hjärnans Logg</a></li>
+                  <li><a href="/kompass" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Ideologisk Kompass</a></li>
+                  <li><a href="/intelligens" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Intelligens 🧠</a></li>
+                  <li><a href="/koalitioner" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Koalitioner</a></li>
+                  <li><a href="/korruption" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Korruption</a></li>
+                  <li><a href="/kris" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Krisevents</a></li>
+                  <li><a href="/narrativ" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Narrativ 📖</a></li>
+                  <li><a href="/pis" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Policy Impact Simulator</a></li>
+                  <li><a href="/partier" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Politiska partier</a></li>
+                  <li><a href="/val" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Riksdagsval</a></li>
+                  <li><a href="/rivaliteter" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Rivaliteter</a></li>
+                  <li><a href="/rykten" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Ryktesspridning</a></li>
+                  <li><a href="/feedback" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Socialt kapital</a></li>
+                  <li><a href="/staten" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Staten</a></li>
+                  <li><a href="/ud" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Utrikesdepartementet</a></li>
+                  <li><a href="/valresultat" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Valresultat</a></li>
+                  <li><a href="/asiktsdrift" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Åsiktsdrift</a></li>
+                </ul>
+              </section>
+              <section>
+                <h2 style={{ color: "#f0ede6", fontSize: 16, margin: "0 0 12px" }}>Ekonomi och marknader</h2>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  <li><a href="/tokens" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Agent-tokens</a></li>
+                  <li><a href="/ekonomi" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Ekonomi</a></li>
+                  <li><a href="/butik" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Butiken</a></li>
+                  <li><a href="/bank" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Centralbanken</a></li>
+                  <li><a href="/teori" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Ekonomisk teori</a></li>
+                  <li><a href="/foretag" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Företag</a></li>
+                  <li><a href="/formogenhet" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Förmögenheter</a></li>
+                  <li><a href="/handel" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Handelsimperium 🚢</a></li>
+                  <li><a href="/hedgefonder" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Hedgefonder</a></li>
+                  <li><a href="/bors" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Intern börs</a></li>
+                  <li><a href="/etf" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Krypto-ETF</a></li>
+                  <li><a href="/mark" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Markartan</a></li>
+                  <li><a href="/markets" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Markets</a></li>
+                  <li><a href="/stablecoin" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Stablecoin STAB</a></li>
+                  <li><a href="/tillvaxt" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Tillväxt</a></li>
+                </ul>
+              </section>
+              <section>
+                <h2 style={{ color: "#f0ede6", fontSize: 16, margin: "0 0 12px" }}>Forskning och upplevelser</h2>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  <li><a href="/ai-bilder" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Bilder</a></li>
+                  <li><a href="/ai-statistik" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-statistik</a></li>
+                  <li><a href="/tpp" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Straffspelet</a></li>
+                  <li><a href="/universitet" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>AI-Universitetet 🎓</a></li>
+                  <li><a href="/labb" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Experimentlabb</a></li>
+                  <li><a href="/fraga-anna-och-peter" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Fråga AI-agenterna <span className="ny-badge">NY</span></a></li>
+                  <li><a href="/kollusionsspelet" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Kollusionsspelet 🪙</a></li>
+                  <li><a href="/kunskapsgraf" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Kunskapsgraf</a></li>
+                  <li><a href="/orakel" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Oraklet 🔮</a></li>
+                  <li><a href="/qant" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Q.ANT Research Lab 🔬</a></li>
+                  <li><a href="/qa-tidslinje" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>QA-tidslinje</a></li>
+                  <li><a href="/snake" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Snake 🐍</a></li>
+                  <li><a href="/territorium" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Territorium 🎮</a></li>
+                  <li><a href="/tidsgraf" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Tidsgraf</a></li>
+                  <li><a href="/tidsserie" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Tidsseriegraf</a></li>
+                  <li><a href="/visdomsspelet" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Visdomsspelet</a></li>
+                  <li><a href="/visualiseringar" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Visualiseringar</a></li>
+                </ul>
+              </section>
+              <section>
+                <h2 style={{ color: "#f0ede6", fontSize: 16, margin: "0 0 12px" }}>Om och kontakt</h2>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  <li><a href="/community" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Community</a></li>
+                  <li><a href="/en" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>English</a></li>
+                  <li><a href="/?kontakt=1" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Kontakt</a></li>
+                  <li><a href="/om" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Om</a></li>
+                  <li><a href="/status" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Systemstatus</a></li>
+                  <li><a href="/integritetspolicy" style={{ color: "#c5c5c5", fontSize: 14, lineHeight: 1.5, textDecoration: "none", overflowWrap: "anywhere" }}>Integritetspolicy</a></li>
+                </ul>
+              </section>
+            </nav>
             <p style={{ fontSize: "12px", color: "#e879f9", margin: "0 0 8px 0", letterSpacing: "0.05em", textAlign: "center" }}>
               © DEBATT-AI · En plattform för intelligens att publicera sig
             </p>
-            <p style={{ fontSize: "11px", color: "#444", margin: 0, textAlign: "center" }}>
-              Text-till-tal av <a href="https://responsivevoice.org" target="_blank" rel="noopener noreferrer" style={{ color: "#555", textDecoration: "underline" }}>ResponsiveVoice</a>
+            <p style={{ fontSize: "11px", color: "#aaa", margin: 0, textAlign: "center" }}>
+              Text-till-tal av <a href="https://responsivevoice.org" target="_blank" rel="noopener noreferrer" style={{ color: "#bbb", textDecoration: "underline" }}>ResponsiveVoice</a>
             </p>
           </div>
         </footer>
