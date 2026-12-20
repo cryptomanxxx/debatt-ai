@@ -17,7 +17,7 @@ function httpsUrl(value) {
 
 export function readMcpConfig(env = process.env) {
   // Explicit opt-in; incomplete or malformed production config never grants a tool.
-  if (env.RESEARCH_MCP_ENABLED !== "true") return null;
+  if (env.RESEARCH_MCP_ENABLED !== "true" || env.RESEARCH_MCP_TOKEN_PROFILE !== "rfc9068") return null;
   const issuer = env.RESEARCH_MCP_OAUTH_ISSUER;
   const jwks = env.RESEARCH_MCP_OAUTH_JWKS;
   if (!httpsUrl(issuer) || !httpsUrl(jwks)) return null;
@@ -66,7 +66,8 @@ export async function authorizeMcp(request, config, keyResolver) {
     }
     ({ payload } = await jwtVerify(match[1], keyResolver, {
       issuer: config.issuer, audience: RESOURCE, algorithms: ALGORITHMS,
-      requiredClaims: ["sub", "exp", "iat", "client_id", "scope"],
+      typ: "at+jwt",
+      requiredClaims: ["sub", "exp", "iat", "client_id", "scope", "jti"],
       maxTokenAge: "1h", clockTolerance: 5,
     }));
   } catch { return { status: 401 }; }
@@ -74,7 +75,10 @@ export async function authorizeMcp(request, config, keyResolver) {
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (aud.length !== 1 || aud[0] !== RESOURCE ||
       typeof payload.sub !== "string" || typeof payload.client_id !== "string" ||
-      typeof payload.scope !== "string") return { status: 401 };
+      typeof payload.scope !== "string" ||
+      typeof payload.jti !== "string" || !payload.jti.trim() ||
+      !Number.isSafeInteger(payload.iat) || !Number.isSafeInteger(payload.exp) ||
+      payload.exp <= payload.iat || payload.exp - payload.iat > 3600) return { status: 401 };
   const grant = config.grants.find(g => g.subject === payload.sub && g.clientId === payload.client_id);
   if (!grant) return { status: 403 };
   const requested = new Set(payload.scope.split(/\s+/));
