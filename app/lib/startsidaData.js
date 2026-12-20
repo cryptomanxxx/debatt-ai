@@ -10,6 +10,8 @@
  * lista, så att ett misslyckat anrop aldrig cachas som "inga data".
  */
 
+import { artikeltyp, senasteArtikelQuery } from "./artikeltyper.mjs";
+
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -39,29 +41,19 @@ async function fetchSenasteChattDebatt() {
   return data?.[0] || null;
 }
 
-async function fetchSenasteNyhet() {
-  const res = await fetch(
-    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,forfattare,artikel,kalla,taggar,nyhetskalla,skapad&nyhetskalla=not.is.null&rubrik=not.like.Replik%3A*&order=skapad.desc&limit=4`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
-  );
+async function fetchSenasteTyp(typ) {
+  const res = await fetch(`${SB_URL}/rest/v1/artiklar?${senasteArtikelQuery(typ)}`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+  });
   if (!res.ok) throw new Error("Supabase " + res.status);
-  return await res.json();
+  const rows = await res.json();
+  if (!Array.isArray(rows) || rows.some(a => artikeltyp(a) !== typ)) throw new Error("Felaktig artikeltypspartition");
+  return rows;
 }
 
-// Filtrerar på det dedikerade filmrecension-fältet (✅123, uppföljning) —
-// inte på forfattare="Filmrecensenten", som bara identifierar AI-agentens
-// egna recensioner. Sedan besökare kan skicka in filmrecensioner manuellt
-// via /skicka-in under sitt eget namn (✅123-uppföljning, PR #1482) räcker
-// forfattare inte längre som signal. Separat widget, egen SENASTE-sektion
-// — samma princip som SENASTE NYHETERNA/DEBATTERNA.
-async function fetchSenasteFilmrecension() {
-  const res = await fetch(
-    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,forfattare,artikel,kalla,taggar,arg,ori,rel,tro,skapad&filmrecension=eq.true&order=skapad.desc&limit=4`,
-    { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
-  );
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  return await res.json();
-}
+async function fetchSenasteNyhet() { return fetchSenasteTyp("nyhet"); }
+async function fetchSenasteFilmrecension() { return fetchSenasteTyp("film"); }
+async function fetchSenasteForskning() { return fetchSenasteTyp("forskning"); }
 
 async function fetchAllaRoster() {
   const res = await fetch(`${SB_URL}/rest/v1/roster?select=artikel_id,rod`, {
@@ -127,38 +119,8 @@ async function fetchSenasteReplik() {
   return { ...replik, originalForfattare: orig[0]?.forfattare || null };
 }
 
-async function fetchLatestArtikel() {
-  // Sedan ✅133 visar denna bara genuina eget-ämne-debattartiklar — repliker
-  // har fått en egen "SENASTE REPLIKERNA"-widget (fetchSenasteRepliker()).
-  // nyhetskalla=is.null räcker ensamt för att identifiera "varken nyhet
-  // eller replik": agent.py sätter nyhetskalla på BÅDA nyhetsartiklar
-  // (riktig källa) och repliker (replik_kalla-pekaren, se ✅17) — bara
-  // eget-ämne-grenen lämnar den null. Filmrecensioner (✅123) sätter av
-  // samma skäl inte nyhetskalla och matchade därför tidigare felaktigt
-  // denna gren — de har sin egen "SENASTE FILMRECENSIONERNA"-sektion.
-  // Filtrerar på det dedikerade filmrecension-fältet, inte forfattare —
-  // en manuellt inskickad filmrecension (✅123-uppföljning) har inte
-  // forfattare="Filmrecensenten" men ska ändå uteslutas härifrån.
-  const res = await fetch(`${SB_URL}/rest/v1/artiklar?select=*&nyhetskalla=is.null&filmrecension=eq.false&order=skapad.desc&limit=4`, {
-    headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` },
-  });
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  return await res.json();
-}
-
-// ✅133: egen widget för repliker, utbruten ur fetchLatestArtikel() på
-// uttrycklig begäran — gör det synligt att repliker faktiskt publiceras
-// (tidigare konkurrerade de med eget-ämne-artiklar om samma 4 platser i
-// "SENASTE DEBATTERNA", vilket kunde dölja hur många repliker som gått ut
-// en given dag). parent_id är den enda pålitliga signalen — repliker sätter
-// den alltid, oavsett vad nyhetskalla innehåller.
-async function fetchSenasteRepliker() {
-  const res = await fetch(`${SB_URL}/rest/v1/artiklar?select=*&parent_id=not.is.null&filmrecension=eq.false&order=skapad.desc&limit=4`, {
-    headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` },
-  });
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  return await res.json();
-}
+async function fetchLatestArtikel() { return fetchSenasteTyp("debatt"); }
+async function fetchSenasteRepliker() { return fetchSenasteTyp("replik"); }
 
 async function fetchTrending() {
   const sjuDagarSen = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -331,6 +293,7 @@ export async function hamtaStartsidaData() {
     senasteNyhet: fetchSenasteNyhet,
     senasteFilmrecension: fetchSenasteFilmrecension,
     senasteRepliker: fetchSenasteRepliker,
+    senasteForskning: fetchSenasteForskning,
     trending: fetchTrending,
     trendingTopics: fetchTrendingTopics,
     senasteKommentarer: fetchSenasteKommentarer,
