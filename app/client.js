@@ -361,7 +361,7 @@ const DRIFT_LEVELS = [
 ];
 
 function CivilisationDriftWidget({ data }) {
-  if (!data) return null;
+  if (!data?.length) return null;
   const latest = data[0];
   const prev   = data[1] || null;
   const risk   = latest.oligarki_risk;
@@ -373,39 +373,39 @@ function CivilisationDriftWidget({ data }) {
     <a href="/oligarki" style={{ display: "block", textDecoration: "none", marginBottom: "24px" }}>
       <div style={{ background: "#0a0a0a", border: `1px solid ${level.farg}40`, borderRadius: "8px", overflow: "hidden" }}>
         {/* Header */}
-        <div style={{ padding: "10px 14px 0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: "10px", color: "#666", letterSpacing: "0.12em", textTransform: "uppercase", fontFamily: "monospace" }}>
+        <div style={{ padding: "20px 20px 0", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <span style={{ fontSize: "13px", color: "#bbb", letterSpacing: "0.12em", textTransform: "uppercase", fontFamily: "monospace" }}>
             Civilisationsdrift
           </span>
-          <span style={{ fontSize: "10px", color: "#444", fontFamily: "monospace" }}>
+          <span style={{ fontSize: "24px", color: "#ddd", fontFamily: "monospace" }}>
             {latest.datum}
           </span>
         </div>
 
         {/* Level name + risk score */}
-        <div style={{ padding: "8px 14px", display: "flex", alignItems: "baseline", gap: "10px" }}>
-          <span style={{ fontSize: "18px", fontWeight: 700, color: level.farg, fontFamily: "monospace", letterSpacing: "0.04em" }}>
+        <div style={{ padding: "18px 20px", display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "12px" }}>
+          <span style={{ fontSize: "clamp(23px, 4vw, 32px)", fontWeight: 700, color: level.farg, fontFamily: "monospace", letterSpacing: "0.04em" }}>
             {level.label}
           </span>
-          <span style={{ fontSize: "13px", color: "#666", fontFamily: "monospace" }}>
+          <span style={{ fontSize: "13px", color: "#bbb", fontFamily: "monospace" }}>
             {risk}/100
           </span>
           {trend && (
-            <span style={{ fontSize: "14px", fontWeight: 700, color: trendFarg, fontFamily: "monospace", marginLeft: "auto" }}>
+            <span style={{ fontSize: "24px", fontWeight: 700, color: trendFarg, fontFamily: "monospace", marginLeft: "auto" }}>
               {trend}
             </span>
           )}
         </div>
 
         {/* 5-segment scale bar */}
-        <div style={{ padding: "0 14px 10px" }}>
-          <div style={{ display: "flex", height: "6px", borderRadius: "3px", overflow: "hidden", gap: "1px" }}>
+        <div style={{ padding: "0 20px 20px" }}>
+          <div style={{ display: "flex", height: "14px", borderRadius: "3px", overflow: "hidden", gap: "1px" }}>
             {DRIFT_LEVELS.map((l, i) => {
               const active = level.label === l.label;
               return (
                 <div key={i} style={{
                   flex: 1,
-                  background: active ? l.farg : `${l.farg}22`,
+                  background: active ? l.farg : `${l.farg}66`,
                   transition: "background 0.3s",
                   position: "relative",
                 }} />
@@ -413,34 +413,34 @@ function CivilisationDriftWidget({ data }) {
             })}
           </div>
           {/* Position marker */}
-          <div style={{ position: "relative", height: "8px", marginTop: "2px" }}>
+          <div style={{ position: "relative", height: "12px", marginTop: "4px" }}>
             <div style={{
               position: "absolute",
-              left: `calc(${Math.min(risk, 99)}% - 4px)`,
+              left: `calc(${Math.max(1, Math.min(risk, 99))}% - 6px)`,
               top: 0,
               width: 0,
               height: 0,
-              borderLeft: "4px solid transparent",
-              borderRight: "4px solid transparent",
-              borderBottom: `6px solid ${level.farg}`,
+              borderLeft: "6px solid transparent",
+              borderRight: "6px solid transparent",
+              borderBottom: `9px solid ${level.farg}`,
               transition: "left 0.4s ease",
             }} />
           </div>
         </div>
 
         {/* Secondary stats */}
-        <div style={{ display: "flex", gap: 0, borderTop: "1px solid #1a1a1a" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 0, borderTop: "1px solid #1a1a1a" }}>
           {[
-            { label: "Gini", val: latest.gini != null ? (latest.gini * 100).toFixed(1) + "%" : "—", farg: latest.gini > 0.45 ? "#f87171" : latest.gini > 0.3 ? "#facc15" : "#4ade80" },
+            { label: "Gini-koefficient", val: latest.gini != null ? (latest.gini * 100).toFixed(1) + "%" : "—", farg: latest.gini > 0.45 ? "#f87171" : latest.gini > 0.3 ? "#facc15" : "#4ade80" },
             { label: "Mobilitet", val: latest.mobilitet != null ? Math.round(latest.mobilitet) + "%" : "—", farg: (latest.mobilitet ?? 50) < 30 ? "#f87171" : (latest.mobilitet ?? 50) < 60 ? "#facc15" : "#4ade80" },
           ].map(s => (
-            <div key={s.label} style={{ flex: 1, padding: "8px 14px", borderRight: "1px solid #1a1a1a" }}>
-              <div style={{ fontSize: "9px", color: "#555", fontFamily: "monospace", letterSpacing: "0.1em", marginBottom: "2px" }}>{s.label}</div>
-              <div style={{ fontSize: "13px", fontWeight: 700, color: s.farg, fontFamily: "monospace" }}>{s.val}</div>
+            <div key={s.label} style={{ flex: "1 1 120px", padding: "18px 20px", borderRight: "1px solid #1a1a1a" }}>
+              <div style={{ fontSize: "14px", color: "#bbb", fontFamily: "monospace", letterSpacing: "0.1em", marginBottom: "2px" }}>{s.label}</div>
+              <div style={{ fontSize: "28px", fontWeight: 700, color: s.farg, fontFamily: "monospace" }}>{s.val}</div>
             </div>
           ))}
-          <div style={{ flex: 1, padding: "8px 14px", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-            <span style={{ fontSize: "11px", color: "#444", fontFamily: "monospace" }}>Fullständig analys →</span>
+          <div style={{ flex: "1 1 120px", padding: "18px 20px", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+            <span style={{ fontSize: "14px", color: "#ddd", fontFamily: "monospace" }}>Fullständig analys →</span>
           </div>
         </div>
       </div>
