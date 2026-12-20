@@ -8,6 +8,8 @@ CREATE TABLE public.inlamning_publiceringskvitton (
   inlamning_id bigint PRIMARY KEY,
   artikel_id bigint NOT NULL UNIQUE,
   request_digest bytea NOT NULL,
+  forfattare text,
+  kalla text NOT NULL,
   skapad timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.inlamning_publiceringskvitton ENABLE ROW LEVEL SECURITY;
@@ -78,8 +80,8 @@ BEGIN
     a.taggar, a.kalla, a.konklusion, a.visualisering_id, coalesce(a.forslag,false), a.nyhetskalla,
     a.parent_id, a.bild_url, a.bild_fotograf, a.youtube_video_id, coalesce(a.filmrecension,false), a.galleri
   ) RETURNING id INTO new_id;
-  INSERT INTO public.inlamning_publiceringskvitton(inlamning_id, artikel_id, request_digest)
-    VALUES (p_id, new_id, digest);
+  INSERT INTO public.inlamning_publiceringskvitton(inlamning_id, artikel_id, request_digest, forfattare, kalla)
+    VALUES (p_id, new_id, digest, a.forfattare, a.kalla);
   UPDATE public.inlamningar SET status = 'publicerad' WHERE id = p_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Submission vanished';
@@ -89,4 +91,32 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.publicera_inlamning_atomiskt(bigint,jsonb,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.publicera_inlamning_atomiskt(bigint,jsonb,jsonb) TO service_role;
+-- Consistent read from a single statement snapshot. The application resolves
+-- p_agent from the authenticated repo grant; never from an arbitrary input.
+-- Receipt ownership survives both article and submission deletion.
+CREATE FUNCTION public.forsknings_publiceringsstatus(p_id bigint, p_agent text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
+AS $status$
+  SELECT jsonb_build_object(
+    'state', CASE
+      WHEN r.inlamning_id IS NOT NULL AND a.id IS NOT NULL THEN 'published'
+      WHEN r.inlamning_id IS NOT NULL THEN 'deleted'
+      WHEN s.status = 'publicerad' THEN 'published_unverified'
+      WHEN s.status = 'inkorg' AND s.beslut = 'publicera' THEN 'pending'
+      WHEN s.status = 'avvisad' OR s.beslut IN ('avvisa','revidera') THEN 'not_approved'
+      ELSE 'unknown'
+    END,
+    'artikel_id', r.artikel_id
+  )
+  FROM (SELECT p_id AS id) AS requested
+  LEFT JOIN public.inlamning_publiceringskvitton r ON r.inlamning_id = requested.id
+  LEFT JOIN public.inlamningar s ON s.id = requested.id
+  LEFT JOIN public.artiklar a ON a.id = r.artikel_id
+  WHERE requested.id > 0 AND p_agent IS NOT NULL AND p_agent <> ''
+    AND ((r.inlamning_id IS NOT NULL AND r.forfattare = p_agent AND r.kalla = 'ai')
+      OR (r.inlamning_id IS NULL AND s.forfattare = p_agent AND s.kalla = 'ai'));
+$status$;
+REVOKE ALL ON FUNCTION public.forsknings_publiceringsstatus(bigint,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.forsknings_publiceringsstatus(bigint,text) TO service_role;
 COMMIT;

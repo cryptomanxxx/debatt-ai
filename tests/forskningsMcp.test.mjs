@@ -12,7 +12,7 @@ const grants = [
   { subject: "owner", clientId: "robot-client", repos: [ROBOT], writeRepos: [ROBOT], scopes: ["research:submit","research:publish"] },
   { subject: "owner", clientId: "astronomy-client", repos: [ASTRO], writeRepos: [ASTRO], scopes: ["research:submit"] },
 ];
-const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_PUBLISH_ENABLED: "true", ATOMIC_PUBLICATION_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
+const env = { RESEARCH_MCP_ENABLED: "true", RESEARCH_MCP_TOKEN_PROFILE: "rfc9068", RESEARCH_MCP_WRITES_ENABLED: "true", RESEARCH_MCP_PUBLISH_ENABLED: "true", ATOMIC_PUBLICATION_ENABLED: "true", RESEARCH_MCP_STATUS_ENABLED: "true", RESEARCH_MCP_OAUTH_ISSUER: issuer,
   RESEARCH_MCP_OAUTH_JWKS: issuer + "/jwks", RESEARCH_MCP_GRANTS: JSON.stringify(grants),
   RESEARCH_AGENT_API_KEYS: JSON.stringify({ [ROBOT_KEY]: ROBOT, [ASTRO_KEY]: ASTRO }) };
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -56,7 +56,7 @@ function fixture() {
 async function rpc(method, params, opts = {}) {
   const f = opts.fixture ?? fixture();
   const response = await handleResearchMcp(req(method, params, opts.bearer === undefined ? auth : opts.bearer, opts.headers),
-    { env: opts.env ?? env, submit: f.submit, keyResolver: publicKey });
+    { env: opts.env ?? env, submit: f.submit, keyResolver: publicKey, lookup: opts.lookup });
   const result = await response.json();
   return { response, result, calls: f.calls };
 }
@@ -254,5 +254,36 @@ test("publication scope and tool remain unavailable without atomic opt-in", asyn
     const blocked=await tool("publish_article",{repo:ROBOT,godkannande:"bad"},opts);
     assert.ok(blocked.result.error || blocked.result.result.isError);
     assert.equal(blocked.calls.length,0);
+  }
+});
+
+test("status is separately opt-in, read-only even with write switches off, and repo-bound", async () => {
+  const grant={subject:"owner",clientId:"robot-client",repos:[ROBOT],scopes:["research:read"]};
+  const bearer=await token({scope:"research:read"});
+  const calls=[];
+  const opts={env:{...env,RESEARCH_MCP_GRANTS:JSON.stringify([grant]),RESEARCH_MCP_WRITES_ENABLED:undefined},
+    bearer,lookup:async ({agent,id})=>{calls.push({repo:agent.repo,id});return {state:"published",artikel_id:88,secret:"not exposed"}}};
+  assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name),["list_research_agents","get_publication_status"]);
+  const ok=await tool("get_publication_status",{repo:ROBOT,id:21},opts);
+  assert.deepEqual(content(ok),{id:21,state:"published",artikel_id:88,artikel_url:"/artikel/88"});
+  assert.equal(ok.calls.length,0);
+  assert.equal(content(await tool("get_publication_status",{repo:ASTRO,id:21},opts)).status,403);
+  const illegal=await tool("get_publication_status",{repo:ROBOT,id:0},opts);
+  assert.ok(illegal.result.error || illegal.result.result.isError);
+  const off={...opts,env:{...opts.env,RESEARCH_MCP_STATUS_ENABLED:undefined}};
+  assert.deepEqual((await rpc("tools/list",{},off)).result.result.tools.map(t=>t.name),["list_research_agents"]);
+  assert.deepEqual(calls,[{repo:ROBOT,id:21}]);
+  const missing=await tool("get_publication_status",{repo:ROBOT,id:21},{...opts,lookup:async()=>null});
+  assert.equal(content(missing).state,"not_found");
+  const unavailable=await tool("get_publication_status",{repo:ROBOT,id:21},{...opts,lookup:async()=>{throw Error("private secret")}});
+  assert.equal(content(unavailable).status,503);
+  assert.equal(JSON.stringify(unavailable.result).includes("private secret"),false);
+});
+test("status requires read scope, and publication requires status opt-in",async()=>{
+  const opts={lookup:async()=>{throw Error("must not be called")}};
+  assert.deepEqual((await rpc("tools/list",{},opts)).result.result.tools.map(t=>t.name),["list_research_agents","preview_article","publish_article"]);
+  for(const flag of [undefined,"false","TRUE","1"]){
+    const noStatus={...env,RESEARCH_MCP_STATUS_ENABLED:flag};
+    assert.equal(readMcpConfig(noStatus).allowedScopes.includes("research:publish"),false);
   }
 });

@@ -3,6 +3,7 @@ export const atomicPublicationEnabled = (env = process.env) => env.ATOMIC_PUBLIC
 export const researchPublicationEnabled = (env = process.env) =>
   atomicPublicationEnabled(env) &&
   env.RESEARCH_MCP_ENABLED === "true" &&
+  env.RESEARCH_MCP_STATUS_ENABLED === "true" &&
   env.RESEARCH_MCP_WRITES_ENABLED === "true" &&
   env.RESEARCH_MCP_PUBLISH_ENABLED === "true";
 
