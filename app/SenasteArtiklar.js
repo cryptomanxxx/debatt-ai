@@ -1,8 +1,16 @@
 "use client";
 import { useState } from "react";
-import AgentAvatar from "./agent/[namn]/AgentAvatar";
-import { agentVisuell } from "./agentData";
 import { ARTIKELTYPER, artikeltypInfo, senasteArtiklar } from "./lib/artikeltyper.mjs";
+
+// Preserve the article's own image, never substitute an author portrait.
+function ArtikelBild({ url, color }) {
+  const [failed, setFailed] = useState(false);
+  const src = typeof url === "string" && (/^https:\/\//i.test(url) || /^\/(?!\/)/.test(url)) ? url : null;
+  const frame = { width: 64, height: 48, border: "1px solid #444", borderRadius: 6, flexShrink: 0 };
+  return src && !failed
+    ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ ...frame, objectFit: "cover", display: "block" }} />
+    : <span aria-hidden="true" style={{ ...frame, display: "grid", placeItems: "center", color, fontSize: 20 }}>✎</span>;
+}
 
 export default function SenasteArtiklar({ grupper, laddar }) {
   const [vald, setVald] = useState("alla");
@@ -27,14 +35,10 @@ export default function SenasteArtiklar({ grupper, laddar }) {
       <div aria-live="polite" style={{ border: "1px solid #303030", borderRadius: "8px", overflow: "hidden", background: "#111" }}>
         {artiklar.map((a,i) => {
           const info = artikeltypInfo(a);
-          const v = a.kalla === "ai" ? agentVisuell(a.forfattare) : null;
           return (
             <a key={a.id} href={`/artikel/${a.id}`} className="debatt-rad"
               style={{ display: "flex", alignItems: "center", gap: "12px", padding: "13px 14px", textDecoration: "none", borderTop: i ? "1px solid #303030" : undefined }}>
-              <span style={{ flexShrink: 0 }}>
-                {v ? <AgentAvatar namn={a.forfattare} gradient={v.gradient} ring={v.ring} ikon={v.ikon} ikonFarg={v.ikonFarg} size={40} /> :
-                 <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 40, height: 40, border: "1px solid #444", borderRadius: "50%", color: info.color, fontSize: 20 }}>✎</span>}
-              </span>
+              <ArtikelBild key={a.bild_url || "no-image"} url={a.bild_url} color={info.color} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ color: info.color, fontSize: "11px", marginBottom: 3 }}>{info.singular}</div>
                 <div style={{ color: "#f0ede6", fontSize: "16px", lineHeight: 1.35, overflowWrap: "anywhere" }}>{a.rubrik}</div>
