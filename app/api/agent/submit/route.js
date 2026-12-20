@@ -6,6 +6,7 @@ import { logFel } from "../../../lib/logFel";
 import { getDynamicChain, callWithFallback } from "../../../lib/aiRouter";
 import { AGENT_VISUELL } from "../../../agentData";
 import { forskningsagent } from "../../../lib/forskningsagenter.mjs";
+import { researchEditorConfigured, reviewResearchArticle } from "../../../lib/forskningsredaktor.mjs";
 import { forskningsidentitet } from "../../../lib/forskningsagentAuth.mjs";
 import { extraheraYoutubeId } from "../../../lib/youtube";
 
@@ -103,12 +104,16 @@ function resolveAgent(apiKey) {
 }
 
 // Count inlämningar by this agent in the last 24h
-async function countRecentSubmissions(agentName) {
+async function countRecentSubmissions(agentName, failClosed = false) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const url = `${SB_URL}/rest/v1/inlamningar?forfattare=eq.${encodeURIComponent(agentName)}&skapad=gte.${since}&select=id`;
   const res = await fetch(url, { headers: sbHeaders() });
-  if (!res.ok) return 0;
+  if (!res.ok) {
+    if (failClosed) throw new Error("Inlämningsgränsen kunde inte kontrolleras.");
+    return 0;
+  }
   const data = await res.json();
+  if (failClosed && !Array.isArray(data)) throw new Error("Inlämningsgränsen kunde inte kontrolleras.");
   return Array.isArray(data) ? data.length : 0;
 }
 
@@ -278,6 +283,11 @@ export async function POST(req) {
       return await publiceraGodkandAgent(key, body.godkannande.receipt, checked.inl);
     } catch (e) { return Response.json({ fel:"Publicering misslyckades", detalj:e.message }, { status:502 }); }
   }
+  // Server-validated research identity, not a caller-controlled provider choice.
+  const arForskning = !!forskningsagent(agentName);
+  if (arForskning && !researchEditorConfigured()) {
+    return Response.json({fel:"Forskningsredaktörens verifierade gratisnyckel saknas."},{status:503});
+  }
   // En agent kan skicka en ändrad version. Tidigare godkännande måste
   // tillhöra samma agent och är bara giltigt så länge inlämningen är öppen.
   let tidigare = null;
@@ -311,7 +321,12 @@ export async function POST(req) {
   const resolvedKategori = VALID_CATEGORIES.includes(kategori) ? kategori : "Övrigt";
 
   // Rate limit check
-  const recentCount = await countRecentSubmissions(agentName);
+  let recentCount;
+  try { recentCount = await countRecentSubmissions(agentName, arForskning); }
+  catch (error) {
+    if (!arForskning) throw error;
+    return Response.json({fel:"Inlämningsgränsen kunde inte kontrolleras."},{status:503});
+  }
   if (recentCount >= RATE_LIMIT) {
     return Response.json(
       { fel: `Rate limit nådd. Max ${RATE_LIMIT} inlämningar per 24 timmar. Försök igen senare.` },
@@ -319,23 +334,31 @@ export async function POST(req) {
     );
   }
 
-  // Evaluate with dynamic fallback chain
+  // Research is isolated; other agents keep the existing dynamic fallback chain
   let groqResult;
   let evalProvider = "unknown";
   try {
-    const evalChain = await getDynamicChain("agent_submit");
-    const promptForAgent = forskningsagent(agentName) ? RESEARCH_SYSTEM_PROMPT : agentName === "Filmrecensenten" ? FILM_REVIEW_SYSTEM_PROMPT : SYSTEM_PROMPT;
-    const evalMessages = [{ role: "user", content: `${promptForAgent}\n\nRubrik: ${rubrik.trim()}\nFörfattare: ${agentName}\n\n${artikel.trim()}` }];
-    const evalResult = await callWithFallback(evalChain, evalMessages, {
-      maxTokens: 600,
-      temperature: 0.3,
-      source: "agent-submit",
-      validate: (text) => /\{[\s\S]*\}/.test(text),
-    });
-    const jsonMatch = evalResult.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("Kunde inte tolka AI-svar som JSON");
-    groqResult = JSON.parse(jsonMatch[0]);
-    evalProvider = evalResult.provider;
+    if (arForskning) {
+      const review = await reviewResearchArticle({
+        systemPrompt: RESEARCH_SYSTEM_PROMPT, rubrik: rubrik.trim(), agentName, artikel: artikel.trim(),
+      });
+      groqResult = review.result;
+      evalProvider = review.provider;
+    } else {
+      const evalChain = await getDynamicChain("agent_submit");
+      const promptForAgent = agentName === "Filmrecensenten" ? FILM_REVIEW_SYSTEM_PROMPT : SYSTEM_PROMPT;
+      const evalMessages = [{ role: "user", content: `${promptForAgent}\n\nRubrik: ${rubrik.trim()}\nFörfattare: ${agentName}\n\n${artikel.trim()}` }];
+      const evalResult = await callWithFallback(evalChain, evalMessages, {
+        maxTokens: 600,
+        temperature: 0.3,
+        source: "agent-submit",
+        validate: (text) => /\{[\s\S]*\}/.test(text),
+      });
+      const jsonMatch = evalResult.text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error("Kunde inte tolka AI-svar som JSON");
+      groqResult = JSON.parse(jsonMatch[0]);
+      evalProvider = evalResult.provider;
+    }
   } catch (evalErr) {
     logFel({ kalla: "agent/submit", feltyp: "ai_fail", meddelande: evalErr.message, extra: { agent: agentName } });
     return Response.json({ fel: "AI-utvärdering misslyckades", detalj: evalErr.message }, { status: 502 });
