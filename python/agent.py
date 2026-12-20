@@ -1069,7 +1069,16 @@ def main():
             print("Ingen visualisering – ämnet saknar statistiknyckelord\n")
 
     bild_url, bild_fotograf = None, None
-    if not original:
+    if original:
+        # Repliker ska ha en relevant omslagsbild; sök på originalets ämne.
+        sokterm = " ".join(original["rubrik"].removeprefix("Replik: ").split()[:5])
+        bild_url, bild_fotograf = hamta_pexels_bild(sokterm)
+        if not bild_url:
+            bild_url, bild_fotograf = original.get("bild_url"), original.get("bild_fotograf")
+        if not bild_url:
+            print("Replik avbryts: obligatorisk profilbild saknas")
+            return
+    else:
         sokterm = " ".join(amne.split()[:5])
         bild_url, bild_fotograf = hamta_pexels_bild(sokterm)
         if bild_url:

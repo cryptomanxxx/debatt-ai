@@ -171,7 +171,7 @@ test("startsida data bundles every widget and flags failed sources instead of ca
       const ok = !(failTable && url.includes(`/rest/v1/${failTable}?`));
       return {
         ok, status: ok ? 200 : 500,
-        headers: { get: () => "0-0/42" },
+        headers: { get: () => url.includes("/rest/v1/roster?") ? "0-1/2" : "0-0/42" },
         json: async () => (url.includes("roster?") ? [{ artikel_id: 1, rod: "ja" }, { artikel_id: 1, rod: "nej" }] : []),
       };
     },
