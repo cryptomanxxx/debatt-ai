@@ -1,4 +1,6 @@
 import { artikeltypInfo } from "../../lib/artikeltyper.mjs";
+import { forskningsagent } from "../../lib/forskningsagenter.mjs";
+import { giltigForskningsbild } from "../../lib/forskningsmedia.mjs";
 import { valideraGalleri } from "../../lib/artikelBilder.mjs";
 import { arGiltigtYoutubeId, youtubeEmbedUrl } from "../../lib/youtube";
 import styles from "./ArtikelLayout.module.css";
@@ -21,7 +23,8 @@ export function ArtikelMotivering({ artikel }) {
   </>;
 }
 export function ArtikelMedia({ artikel }) {
-  const bilder = valideraGalleri(artikel.galleri, artikel.bild_url) || [];
+  const research = artikel.kalla === "ai" && forskningsagent(artikel.forfattare);
+  const bilder = valideraGalleri(artikel.galleri, artikel.bild_url, research ? u => giltigForskningsbild(u, artikel.forfattare) : undefined) || [];
   return <>
         {/* Omslagsbild */}
         {artikel.bild_url && (

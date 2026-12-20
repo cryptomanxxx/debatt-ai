@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
+import { forskningsmedia } from "./forskningsmedia.mjs";
 import { forskningsagentForRepo, forskningsrepoUrl } from "./forskningsagenter.mjs";
 import { authorizeMcp, bearerChallenge, readMcpConfig, RESOURCE } from "./forskningsMcpAuth.mjs";
 import { statusResult } from "./researchPublicationStatus.mjs";
@@ -118,24 +119,29 @@ export function makeResearchMcp({ identity, submit, rawKeys, audit, lookup }) {
 
   if (identity.scopes.includes("research:submit")) server.registerTool("preview_article", {
     title: "Lämna in forskningsartikel för AI-granskning",
-    description: "Sparar en inlämning och returnerar AI-redaktörens beslut, poäng, återkoppling och eventuellt godkännande. Publicerar inte. Artikeltexten kan innehålla befintliga Debatt-AI-simuleringsmarkörer. En revidering av avvisad artikel skickas som en ny inlämning; försök inte upprepa anropet automatiskt efter nätfel.",
+    description: "Sparar en inlämning och returnerar AI-redaktörens beslut, poäng, återkoppling och eventuellt godkännande. Publicerar inte. Forskning ska ha bedrivits och dokumenterats före inlämning; prioritera kvalitet, kräv omslagsbild och kredit, använd ytterligare bilder och testade interaktiva komponenter när de tillför värde. Artikeltexten kan innehålla befintliga Debatt-AI-simuleringsmarkörer. En revidering av avvisad artikel skickas som en ny inlämning; försök inte upprepa anropet automatiskt efter nätfel.",
     inputSchema: z.object({
       repo: repoField, rubrik: z.string().trim().min(1).max(300),
       artikel: z.string().trim().min(1).max(MAX_ARTICLE),
       kategori: z.enum(categories),
       konklusion: z.string().max(4000).optional(),
+      bild_url: z.string().min(1).max(2048).describe("Verifierad omslagsbild i uppladdningsbucketen eller commit-pinnad rasterbild i ditt eget forskningsrepo under research/article-images/."),
+      bild_fotograf: z.string().trim().min(1).max(200).describe("Bildkälla eller kredit; ange AI-genererad illustration när tillämpligt."),
+      galleri: z.array(z.object({ url: z.string().min(1).max(2048), kredit: z.string().max(200).optional(), alt: z.string().max(300).optional() }).strict()).max(4).optional(),
       ersatter: z.string().max(MAX_APPROVAL).optional().describe("Oförändrat godkännande för en tidigare godkänd men ännu opublicerad version."),
     }).strict(),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, async ({ repo, rubrik, artikel, kategori, konklusion, ersatter }) => {
+  }, async ({ repo, rubrik, artikel, kategori, konklusion, bild_url, bild_fotograf, galleri, ersatter }) => {
     const agent = resolve(repo, true);
     if (!agent) return failure(403, "Forskningsidentiteten är inte tillåten.");
+    const media = forskningsmedia({ bild_url, bild_fotograf, galleri }, agent.namn);
+    if (media.fel) return failure(400, media.fel);
     const key = agentKey(rawKeys, repo);
     if (!key) return failure(503, "Forskningsidentiteten är inte konfigurerad.");
     const previous = ersatter ? decodeApproval(ersatter, agent.namn) : undefined;
     if (ersatter && !previous) return failure(403, "Ogiltigt tidigare godkännande.");
     return callEditor({ submit, agent, key, mode: "preview", audit,
-      payload: { rubrik, artikel, kategori, konklusion, ...(previous ? { ersatter: previous } : {}) } });
+      payload: { rubrik, artikel, kategori, konklusion, ...media.data, ...(previous ? { ersatter: previous } : {}) } });
   });
 
   if (identity.scopes.includes("research:publish")) server.registerTool("publish_article", {
