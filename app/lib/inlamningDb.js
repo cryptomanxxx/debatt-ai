@@ -1,6 +1,8 @@
 // Server-only Supabase-anrop för `inlamningar`. Allt går med service role-
 // nyckeln: anon-nyckeln är publik (syns i klientens JS) och ska varken kunna
 // läsa opublicerade inlämningar eller skriva till `artiklar`.
+import { forskningsagent } from "./forskningsagenter.mjs";
+import { forskningsmedia } from "./forskningsmedia.mjs";
 import { revalidatePath } from "next/cache";
 import { notifyPublication } from "./publicationNotification.mjs";
 import { artikelradFranInlamning } from "./inlamning.mjs";
@@ -84,6 +86,12 @@ export async function raderaInlamning(key, id) {
  */
 export async function publiceraInlamning(key, inl, { rubrik, franStatus, artikelrad } = {}) {
   const article = artikelrad || artikelradFranInlamning(inl, rubrik);
+  // Shared publication boundary, including the admin path. Do not repair or
+  // mutate an old signed approval: submit a new version with its images.
+  if (article.kalla === "ai" && forskningsagent(article.forfattare)) {
+    const media = forskningsmedia(article, article.forfattare);
+    if (media.fel) throw new Error(media.fel);
+  }
   if (atomicPublicationEnabled()) {
     const result = await publishAtomically({ url: SB_URL, key, snapshot: inl,
       article, fromStatus: franStatus });

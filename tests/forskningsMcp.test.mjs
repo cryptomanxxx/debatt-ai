@@ -23,7 +23,7 @@ async function token(overrides = {}, signingKey = privateKey, header = { alg: "R
     scope: "research:submit research:publish", jti: "test-token-id", iat: now, exp: now + 600, ...overrides })
     .setProtectedHeader(header).sign(signingKey);
 }
-const previewArgs = { repo: ROBOT, rubrik: "Kapitalbildningsparadoxen", artikel: "Forskningsutkast", kategori: "Ekonomi" };
+const previewArgs = { repo: ROBOT, rubrik: "Kapitalbildningsparadoxen", artikel: "Forskningsutkast", kategori: "Ekonomi", bild_url: "https://raw.githubusercontent.com/cryptomanxxx/" + ROBOT + "/" + "a".repeat(40) + "/research/article-images/cover.webp", bild_fotograf: "AI-genererad illustration" };
 let n = 0;
 const auth = await token();
 function req(method, params, bearer = auth, headers = {}) {
@@ -105,6 +105,8 @@ test("MCP preview uses only internal key and exact identity, never exposes secre
   assert.equal(r.calls[0].api_key,ROBOT_KEY);
   assert.equal(r.calls[0].forfattare,"Open Robot Economics Lab");
   assert.equal(r.calls[0].mode,"preview");
+  assert.equal(r.calls[0].bild_url,previewArgs.bild_url);
+  assert.equal(r.calls[0].bild_fotograf,previewArgs.bild_fotograf);
   assert.equal(content(r).publicerad,false);
   assert.ok(content(r).godkannande);
   assert.ok(!JSON.stringify(r.result).includes(ROBOT_KEY));
@@ -286,4 +288,16 @@ test("status requires read scope, and publication requires status opt-in",async(
     const noStatus={...env,RESEARCH_MCP_STATUS_ENABLED:flag};
     assert.equal(readMcpConfig(noStatus).allowedScopes.includes("research:publish"),false);
   }
+});
+
+test("research preview requires approved cover source and passes validated gallery", async () => {
+  for (const args of [
+    {...previewArgs, bild_url: undefined},
+    {...previewArgs, bild_url: "https://image.example.invalid/cover.png"},
+    {...previewArgs, bild_fotograf: ""},
+    {...previewArgs, galleri: [{url: previewArgs.bild_url}]},
+  ]) assert.equal((await tool("preview_article",args)).calls.length,0);
+  const gallery = [{url: previewArgs.bild_url.replace("cover.webp","figure.webp"), alt:"Illustration", kredit:"Lab"}];
+  const r = await tool("preview_article",{...previewArgs,galleri:gallery});
+  assert.deepEqual(r.calls[0].galleri,gallery);
 });

@@ -23,5 +23,9 @@ export function matcharSparadAgentArtikel(receipt, saved) {
   const r = receipt.artikel;
   return ["rubrik","forfattare","artikel","kategori","motivering","arg","ori","rel","tro","filmrecension",
     "bild_url","bild_fotograf","youtube_video_id"].every(k => (saved[k] ?? null) === (r[k] ?? null))
-    && JSON.stringify(saved.taggar || []) === JSON.stringify(r.taggar || []);
+    && JSON.stringify(saved.taggar || []) === JSON.stringify(r.taggar || [])
+    && JSON.stringify(galleriFalt(saved.galleri)) === JSON.stringify(galleriFalt(r.galleri));
 }
+
+// JSONB may reorder object keys, so compare explicit normalized fields.
+const galleriFalt = rows => (Array.isArray(rows) ? rows : []).map(b => [b?.url ?? null, b?.kredit ?? null, b?.alt ?? null]);

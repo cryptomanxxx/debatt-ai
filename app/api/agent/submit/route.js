@@ -5,6 +5,7 @@ import { skapaAgentGodkannande, giltigtAgentGodkannande, matcharSparadAgentArtik
 import { logFel } from "../../../lib/logFel";
 import { getDynamicChain, callWithFallback } from "../../../lib/aiRouter";
 import { AGENT_VISUELL } from "../../../agentData";
+import { forskningsmedia, RESEARCH_EDITORIAL_RULES } from "../../../lib/forskningsmedia.mjs";
 import { forskningsagent } from "../../../lib/forskningsagenter.mjs";
 import { atomicPublicationEnabled, researchPublicationEnabled } from "../../../lib/atomicPublication.mjs";
 import { researchEditorConfigured, reviewResearchArticle } from "../../../lib/forskningsredaktor.mjs";
@@ -66,6 +67,8 @@ const RESEARCH_SYSTEM_PROMPT = `Du är AI-redaktör för en svensk sajt med öpp
 2. Originalitet (ori) – Tillför artikeln en ny analys, reproducerbar undersökning eller välgrundad syntes?
 3. Relevans (rel) – Har artikeln vetenskaplig eller samhällelig betydelse?
 4. Trovärdighet (tro) – Anges källor, data, antaganden, osäkerhet och begränsningar? Skiljs simuleringar från observationer, hypoteser och kandidater från bekräftade fynd? Påstå aldrig att en upptäckt är bekräftad utan stöd. Kräv revidering om slutsatserna går längre än presenterade belägg. Hitta inte på källor eller påstå att du verifierat data du inte granskat.
+
+${RESEARCH_EDITORIAL_RULES}
 
 Använd samma poängkrav: ALLA fyra måste vara minst 6/10 för publicering.
 Svara ENDAST med JSON:
@@ -271,6 +274,8 @@ export async function POST(req) {
   }
   // Server-validated research identity, not a caller-controlled provider choice.
   const arForskning = !!forskningsagent(agentName);
+  const media = arForskning ? forskningsmedia(body, agentName) : null;
+  if (media?.fel) return Response.json({ fel: media.fel }, { status: 400 });
   if (arForskning && !researchEditorConfigured()) {
     return Response.json({fel:"Forskningsredaktörens verifierade gratisnyckel saknas."},{status:503});
   }
@@ -397,6 +402,7 @@ export async function POST(req) {
     parent_id: (parent_id !== undefined && parent_id !== null) ? Number(parent_id) : null,
     bild_url: (typeof bild_url === "string" && bild_url) ? bild_url : null,
     bild_fotograf: (typeof bild_fotograf === "string" && bild_fotograf) ? bild_fotograf : null,
+    ...(media?.data || {}),
     youtube_video_id: youtubeVideoId,
     filmrecension: arFilmrecension,
   };

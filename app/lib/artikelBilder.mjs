@@ -9,13 +9,13 @@ export function giltigLasarbild(url) {
     && LASARBILD_FILNAMN_RE.test(url.slice(LASARBILD_PREFIX.length));
 }
 
-export function valideraGalleri(bilder, omslag) {
+export function valideraGalleri(bilder, omslag, giltigBild = giltigLasarbild) {
   if (bilder == null) return [];
   if (!Array.isArray(bilder) || bilder.length >= MAX_BILDER || (bilder.length && !omslag)) return null;
   const seen = new Set([omslag]);
   const result = [];
   for (const bild of bilder) {
-    if (!giltigLasarbild(bild?.url) || seen.has(bild.url)) return null;
+    if (!giltigBild(bild?.url) || seen.has(bild.url)) return null;
     seen.add(bild.url);
     result.push({
       url: bild.url,
