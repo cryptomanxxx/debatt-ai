@@ -468,12 +468,6 @@ export default function AnimatedBrainHero() {
   }, []);
 
   return (
-    // Breaks the hero out of the page's own 800px reading-column width so it
-    // can visually span most of the viewport, then re-caps it at a wider
-    // max-width (rather than a raw 100vw) so it doesn't sprawl edge-to-edge
-    // on ultra-wide monitors. Works regardless of how deeply nested this
-    // component is, as long every ancestor up to <body> stays horizontally
-    // centered (margin:auto, no asymmetric offsets) — true here.
     <div className="brainBleed">
     <div className="brainBleedInner">
     <section className="brainHero" aria-label="DEBATT-AI">
@@ -493,29 +487,29 @@ export default function AnimatedBrainHero() {
       </div>
       <div className="brainStatus" aria-hidden="true"><i /> NEURAL NETWORK ONLINE</div>
       <style>{`
-        .brainBleed{width:100vw;position:relative;left:50%;right:50%;margin-left:-50vw;margin-right:-50vw}
-        .brainBleedInner{max-width:1600px;margin:0 auto;padding:0 clamp(16px,3vw,40px)}
-        .brainHero{position:relative;height:clamp(430px,62vw,650px);overflow:hidden;border-radius:14px;background:radial-gradient(circle at 55% 45%,#0b1230 0%,#070a16 40%,#03050b 78%);isolation:isolate}
+        .brainBleed{width:100%}
+        .brainBleedInner{width:100%}
+        .brainHero{position:relative;min-height:360px;display:flex;align-items:center;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 55% 45%,#0b1230 0%,#070a16 40%,#03050b 78%);isolation:isolate}
         .brainCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
         .brainVignette{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,11,.94) 0%,rgba(3,5,11,.64) 31%,rgba(3,5,11,.08) 58%,rgba(3,5,11,.22) 100%),linear-gradient(0deg,rgba(3,5,11,.58),transparent 35%)}
-        .brainCopy{position:absolute;z-index:3;left:clamp(22px,5vw,64px);top:50%;transform:translateY(-50%);max-width:510px;text-shadow:0 2px 18px #03050b}
+        .brainCopy{position:relative;z-index:3;margin:32px clamp(22px,4vw,48px) 48px;max-width:510px;text-shadow:0 2px 18px #03050b}
         .brainEyebrow{font:700 10px/1.2 monospace;letter-spacing:.22em;color:#7cbcff;margin-bottom:18px}
-        .brainCopy h1{font-family:"Times New Roman",serif;font-size:clamp(46px,7vw,84px);line-height:.9;letter-spacing:.04em;margin:0;color:#f7fbff;font-weight:700}
+        .brainCopy h1{font-family:"Times New Roman",serif;font-size:clamp(36px,6vw,64px);line-height:.9;letter-spacing:.04em;margin:0;color:#f7fbff;font-weight:700}
         .brainCopy h1 span{color:#8b7cff;text-shadow:0 0 26px rgba(124,108,255,.55)}
         .brainLead{font-family:Georgia,serif;font-size:clamp(18px,2.3vw,28px);line-height:1.35;color:#dce8ff;margin:20px 0 12px}
-        .brainText{font-family:Georgia,serif;font-size:14px;line-height:1.75;color:#aab5ca;max-width:450px;margin:0 0 25px}
+        .brainText{font-family:Georgia,serif;font-size:14px;line-height:1.75;color:#d5deef;max-width:450px;margin:0 0 25px}
         .brainActions{display:flex;gap:12px;flex-wrap:wrap}
         .brainActions a{font:700 13px/1 Georgia,serif;padding:13px 18px;border-radius:6px;text-decoration:none;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
         .brainActions a:hover{transform:translateY(-2px)}
         .brainPrimary{color:#fff;background:linear-gradient(135deg,#4b6bff,#7957ff);box-shadow:0 0 24px rgba(87,92,255,.28)}
         .brainSecondary{color:#c9d9ff;border:1px solid #53649a;background:rgba(8,13,31,.62);backdrop-filter:blur(8px)}
-        .brainStatus{position:absolute;z-index:3;right:20px;bottom:16px;font:700 9px/1 monospace;letter-spacing:.14em;color:#6384b5;display:flex;align-items:center;gap:7px}
+        .brainStatus{position:absolute;z-index:3;right:20px;bottom:16px;font:700 9px/1 monospace;letter-spacing:.14em;color:#a6c4ee;display:flex;align-items:center;gap:7px}
         .brainStatus i{width:6px;height:6px;border-radius:50%;background:#56d6ff;box-shadow:0 0 9px #56d6ff;animation:brainPulse 2s ease-in-out infinite}
         @keyframes brainPulse{50%{opacity:.35;transform:scale(.75)}}
         @media(max-width:700px){
-          .brainHero{height:clamp(380px,90vw,460px)}
+          .brainHero{min-height:340px;align-items:flex-end}
           .brainVignette{background:linear-gradient(0deg,rgba(3,5,11,.96) 0%,rgba(3,5,11,.76) 47%,rgba(3,5,11,.12) 100%)}
-          .brainCopy{left:20px;right:20px;top:auto;bottom:48px;transform:none;max-width:none}
+          .brainCopy{margin:52px 20px 36px;max-width:none}
           .brainText{font-size:13px;max-width:390px}
           .brainCanvas{opacity:.88;transform:translateY(-65px) scale(1.08)}
           .brainStatus{top:15px;bottom:auto;right:14px}
