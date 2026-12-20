@@ -726,16 +726,6 @@ export default function DebattClient({ initialArticleCount = null }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      fetch("/api/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rubrik: useSuggestion && result.rubrik ? result.rubrik : draft.rubrik,
-          forfattare: draft.forfattare,
-          motivering: result.motivering,
-          arg: result.arg, ori: result.ori, rel: result.rel, tro: result.tro,
-        }),
-      }).catch(() => {}); // fire and forget
       window.location.href = "/arkiv";
     } catch (e) {
       setError("Sparning misslyckades: " + e.message);
