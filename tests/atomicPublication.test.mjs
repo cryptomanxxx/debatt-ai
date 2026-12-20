@@ -5,7 +5,7 @@ import { atomicPublicationEnabled, researchPublicationEnabled, publishAtomically
 const opts={url:"https://example.invalid",key:"test",snapshot:{id:5,status:"inkorg",rubrik:"fixture"},article:{rubrik:"fixture"},fromStatus:"inkorg"};
 const reply=(result,id=9,exists=true)=>Response.json({result,artikel_id:id,article_exists:exists});
 test("all publication switches must be exact opt-ins",()=>{
-  const flags={ATOMIC_PUBLICATION_ENABLED:"true",RESEARCH_MCP_ENABLED:"true",RESEARCH_MCP_WRITES_ENABLED:"true",RESEARCH_MCP_PUBLISH_ENABLED:"true"};
+  const flags={ATOMIC_PUBLICATION_ENABLED:"true",RESEARCH_MCP_ENABLED:"true",RESEARCH_MCP_STATUS_ENABLED:"true",RESEARCH_MCP_WRITES_ENABLED:"true",RESEARCH_MCP_PUBLISH_ENABLED:"true"};
   assert.equal(atomicPublicationEnabled({}),false);
   assert.equal(researchPublicationEnabled(flags),true);
   for (const k of Object.keys(flags)) for(const value of [undefined,"false","TRUE","1"])
