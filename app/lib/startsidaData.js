@@ -125,7 +125,7 @@ async function fetchSenasteRepliker() { return fetchSenasteTyp("replik"); }
 async function fetchTrending() {
   const sjuDagarSen = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const res = await fetch(
-    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,forfattare,kalla,lasningar,nyhetskalla,filmrecension,parent_id&lasningar=gte.1&skapad=gte.${encodeURIComponent(sjuDagarSen)}&order=lasningar.desc&limit=3`,
+    `${SB_URL}/rest/v1/artiklar?select=id,rubrik,forfattare,kalla,lasningar,nyhetskalla,filmrecension,parent_id,bild_url,youtube_video_id,skapad&lasningar=gte.1&skapad=gte.${encodeURIComponent(sjuDagarSen)}&order=lasningar.desc,id.desc&limit=4`,
     { headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` } }
   );
   if (!res.ok) throw new Error("Supabase " + res.status);

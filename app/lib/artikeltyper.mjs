@@ -38,7 +38,7 @@ const conditions = {
 export function senasteArtikelQuery(typ) {
   if (!Object.hasOwn(conditions, typ)) throw new Error("Okänd artikeltyp");
   return new URLSearchParams({
-    select: "id,rubrik,forfattare,kalla,skapad,filmrecension,parent_id,nyhetskalla,bild_url",
+    select: "id,rubrik,forfattare,kalla,skapad,filmrecension,parent_id,nyhetskalla,bild_url,youtube_video_id",
     and: `(${conditions[typ]})`,
     order: "skapad.desc.nullslast,id.desc",
     limit: "4",

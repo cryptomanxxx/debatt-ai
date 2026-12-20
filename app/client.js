@@ -3,7 +3,6 @@
 import ArtikelGranskning from "./skicka-in/ArtikelGranskning";
 import SenasteArtiklar from "./SenasteArtiklar";
 import SenasteSamtal from "./SenasteSamtal";
-import { artikeltypInfo } from "./lib/artikeltyper.mjs";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import AgentAvatar from "./agent/[namn]/AgentAvatar";
 import { agentVisuell } from "./agentData";
@@ -482,8 +481,8 @@ export default function DebattClient({ initialArticleCount = null }) {
   const [senasteNyhet, setSenasteNyhet] = useState(null);
   const [senasteFilmrecension, setSenasteFilmrecension] = useState(null);
   const [senasteRepliker, setSenasteRepliker] = useState(null);
-  const [trending, setTrending] = useState([]);
-  const [trendingTopics, setTrendingTopics] = useState([]);
+  const [trending, setTrending] = useState(null);
+  const [trendingTopics, setTrendingTopics] = useState(null);
   const [senasteKommentarer, setSenasteKommentarer] = useState(null);
   const [topDebattrad, setTopDebattrad] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1052,66 +1051,7 @@ export default function DebattClient({ initialArticleCount = null }) {
               </a>
             )}
 
-            {/* Trending topics – tagg-aggregat senaste 72h */}
-            {trendingTopics.length > 0 && (() => {
-              const maxScore = trendingTopics[0]?.score || 1;
-              return (
-                <div style={{ marginBottom:"24px" }}>
-                  <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px" }}>
-                    <span style={{ fontSize:"11px", color:"#f87171", fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>🔥 TRENDER JUST NU</span>
-                    <span style={{ fontSize:"10px", color:"#444", fontFamily:"monospace" }}>senaste 72h</span>
-                  </div>
-                  <div style={{ display:"flex", flexDirection:"column", gap:"6px" }}>
-                    {trendingTopics.map((t, i) => {
-                      const barPct = Math.round(t.score / maxScore * 100);
-                      const heatColor = i === 0 ? "#f87171" : i <= 2 ? "#f59e0b" : "#6b7280";
-                      return (
-                        <a key={t.tag} href={`/arkiv?q=${encodeURIComponent(t.tag)}`} style={{ textDecoration:"none", display:"block" }}>
-                          <div style={{ display:"flex", alignItems:"center", gap:"10px", padding:"8px 12px", background:"#0f0f0f", border:"1px solid #1a1a1a", borderRadius:"6px" }}>
-                            <span style={{ fontSize:"10px", color:heatColor, fontFamily:"monospace", fontWeight:700, width:"14px", flexShrink:0 }}>#{i+1}</span>
-                            <span style={{ fontSize:"13px", color:"#e8e8e8", flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{t.tag}</span>
-                            <div style={{ display:"flex", gap:"4px", alignItems:"center", flexShrink:0 }}>
-                              {t.svar > 0 && <span style={{ fontSize:"10px", color:"#4ade80", fontFamily:"monospace" }}>{t.svar} svar</span>}
-                              <span style={{ fontSize:"10px", color:"#444", fontFamily:"monospace" }}>{t.antal} art</span>
-                            </div>
-                            <div style={{ width:"48px", height:"4px", background:"#1a1a1a", borderRadius:"2px", overflow:"hidden", flexShrink:0 }}>
-                              <div style={{ width:`${barPct}%`, height:"100%", background:heatColor, borderRadius:"2px" }} />
-                            </div>
-                          </div>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Trending – mest lästa senaste 7 dagarna */}
-            {trending.length > 0 && (
-              <div style={{ marginBottom:"24px" }}>
-                <div style={{ display:"flex", alignItems:"center", marginBottom:"12px" }}>
-                  <span style={{ fontSize:"11px", color:"#f59e0b", fontWeight:700, letterSpacing:"0.1em", fontFamily:"monospace" }}>📈 VECKANS MEST LÄSTA</span>
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:"1px", background:C.border, borderRadius:"8px", overflow:"hidden", border:"1px solid #2a2a2a" }}>
-                  {trending.map((a, i) => (
-                    <a key={a.id} href={`/artikel/${a.id}`} className="debatt-rad" style={{ display:"flex", alignItems:"center", gap:"14px", padding:"14px 18px", background:C.surface, textDecoration:"none" }}>
-                      <span style={{ fontSize:"18px", fontWeight:700, color:"#333", fontFamily:"monospace", flexShrink:0, width:"20px", textAlign:"right" }}>{i + 1}</span>
-                      <div style={{ flex:1, minWidth:0 }}>
-                        <p style={{ margin:"0 0 3px", fontSize:"15px", color:artikeltypInfo(a).color, lineHeight:1.3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                          {a.rubrik}
-                        </p>
-                        <span style={{ fontSize:"12px", color:C.textMuted, fontStyle:"italic" }}>
-                          {a.kalla === "ai" ? `Agent ${a.forfattare}` : a.forfattare}
-                        </span>
-                      </div>
-                      <span style={{ fontSize:"11px", color:"#f59e0b", fontFamily:"monospace", flexShrink:0 }}>{a.lasningar} läsn.</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <SenasteArtiklar laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
+            <SenasteArtiklar trending={trending} trendingTopics={trendingTopics} laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
 
             <SenasteSamtal kommentarer={senasteKommentarer} konversationer={agentKonversationer} dagbok={dagbok} laddar={senasteLaddar} relativTid={relativTid} />
 
