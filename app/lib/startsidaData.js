@@ -55,21 +55,17 @@ async function fetchSenasteNyhet() { return fetchSenasteTyp("nyhet"); }
 async function fetchSenasteFilmrecension() { return fetchSenasteTyp("film"); }
 async function fetchSenasteForskning() { return fetchSenasteTyp("forskning"); }
 
-async function fetchAllaRoster() {
-  const res = await fetch(`${SB_URL}/rest/v1/roster?select=artikel_id,rod`, {
-    headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` },
+async function fetchCountedRows(table, select) {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}?select=${select}`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Prefer: "count=exact" },
   });
   if (!res.ok) throw new Error("Supabase " + res.status);
-  return res.json();
+  const total = res.headers.get("content-range")?.split("/")[1];
+  if (!/^\d+$/.test(total || "")) throw new Error("Antal saknas");
+  return { rows: await res.json(), total: Number(total) };
 }
-
-async function fetchAllaKommentarer() {
-  const res = await fetch(`${SB_URL}/rest/v1/kommentarer?select=artikel_id`, {
-    headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` },
-  });
-  if (!res.ok) throw new Error("Supabase " + res.status);
-  return res.json();
-}
+async function fetchAllaRoster() { return fetchCountedRows("roster", "artikel_id,rod"); }
+async function fetchAllaKommentarer() { return fetchCountedRows("kommentarer", "artikel_id"); }
 
 async function fetchCivilisationDrift() {
   const res = await fetch(
@@ -258,7 +254,7 @@ async function fetchAgentSymboler() {
   return map;
 }
 
-function raknaRoster(data) {
+function raknaRoster({ rows: data, total: exactTotal }) {
   const counts = {};
   let total = 0;
   data.forEach(r => {
@@ -267,13 +263,13 @@ function raknaRoster(data) {
     else counts[r.artikel_id].nej++;
     total++;
   });
-  return { voteCounts: counts, totalRoster: total };
+  return { voteCounts: counts, totalRoster: exactTotal };
 }
 
-function raknaKommentarer(data) {
+function raknaKommentarer({ rows: data, total }) {
   const counts = {};
   data.forEach(r => { counts[r.artikel_id] = (counts[r.artikel_id] || 0) + 1; });
-  return { commentCounts: counts, totalKommentarer: data.length };
+  return { commentCounts: counts, totalKommentarer: total };
 }
 
 /**
