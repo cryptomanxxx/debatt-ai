@@ -32,12 +32,22 @@ export function readMcpConfig(env = process.env) {
         !grant.repos.every(r => !!forskningsagentForRepo(r)) ||
         !Array.isArray(grant.scopes) || !grant.scopes.length ||
         !grant.scopes.every(s => SCOPES.includes(s))) return null;
+    const hasWriteScope = grant.scopes.some(s => s !== "research:read");
+    if (hasWriteScope || grant.writeRepos !== undefined) {
+      if (!Array.isArray(grant.writeRepos) ||
+          (hasWriteScope && !grant.writeRepos.length) ||
+          !grant.writeRepos.every(r => grant.repos.includes(r))) return null;
+    }
     const id = JSON.stringify([grant.subject, grant.clientId]);
     if (seen.has(id)) return null;
     seen.add(id);
   }
-  // Independent opt-in for every write tool; connecting OAuth alone cannot enable writes.
-  const allowedScopes = env.RESEARCH_MCP_WRITES_ENABLED === "true" ? SCOPES : ["research:read"];
+  // Master write switch and separate publication switch; fail closed by default.
+  const allowedScopes = ["research:read"];
+  if (env.RESEARCH_MCP_WRITES_ENABLED === "true") {
+    allowedScopes.push("research:submit");
+    if (env.RESEARCH_MCP_PUBLISH_ENABLED === "true") allowedScopes.push("research:publish");
+  }
   return { issuer, jwks, grants, allowedScopes };
 }
 
@@ -84,5 +94,5 @@ export async function authorizeMcp(request, config, keyResolver) {
   const requested = new Set(payload.scope.split(/\s+/));
   const scopes = grant.scopes.filter(s => config.allowedScopes.includes(s) && requested.has(s));
   if (!scopes.length) return { status: 403 };
-  return { repos: [...new Set(grant.repos)], scopes };
+  return { repos: [...new Set(grant.repos)], writeRepos: [...new Set(grant.writeRepos ?? [])], scopes };
 }
