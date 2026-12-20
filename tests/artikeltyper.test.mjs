@@ -27,9 +27,10 @@ test("five mutually exclusive types, research requires a canonical AI identity",
 test("bounded queries partition before limiting, return no article text, use deterministic order", () => {
   for (const { id } of ARTIKELTYPER) {
     const q = new URLSearchParams(senasteArtikelQuery(id));
-    assert.equal(q.get("limit"), "3");
+    assert.equal(q.get("limit"), "4");
     assert.equal(q.get("order"), "skapad.desc.nullslast,id.desc");
     assert.ok(!q.get("select").split(",").includes("artikel"));
+    assert.ok(q.get("select").split(",").includes("bild_url"));
     assert.ok(q.get("and").startsWith("("));
   }
   const filters = id => new URLSearchParams(senasteArtikelQuery(id)).get("and");
@@ -41,10 +42,10 @@ test("bounded queries partition before limiting, return no article text, use det
   assert.throws(() => senasteArtikelQuery("constructor"));
 });
 
-test("global latest three sort by date then ID, deduplicate and keep category filter", () => {
+test("global latest four sort by date then ID, deduplicate and keep category filter", () => {
   const research = { id: 8, kalla: "ai", forfattare: "Open Astronomy Lab", skapad: "2026-12-20T12:00:00Z" };
-  const rows = [{ id: 5, skapad: "2026-12-19T12:00:00Z" }, research, {...research}, { id: 9, skapad: research.skapad, filmrecension: true }, { id: 10, skapad: "2026-12-21T12:00:00Z" }];
-  assert.deepEqual(senasteArtiklar(rows).map(a=>a.id), [10,9,8]);
+  const rows = [{ id: 1, skapad: "2026-12-18T12:00:00Z" }, { id: 5, skapad: "2026-12-19T12:00:00Z" }, research, {...research}, { id: 9, skapad: research.skapad, filmrecension: true }, { id: 10, skapad: "2026-12-21T12:00:00Z" }];
+  assert.deepEqual(senasteArtiklar(rows).map(a=>a.id), [10,9,8,5]);
   assert.deepEqual(senasteArtiklar(rows,"forskning").map(a=>a.id), [8]);
   assert.deepEqual(senasteArtiklar(rows,"nyhet"), []);
 });
