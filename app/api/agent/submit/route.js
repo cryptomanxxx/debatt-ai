@@ -9,7 +9,7 @@ import { forskningsmedia, RESEARCH_EDITORIAL_RULES } from "../../../lib/forsknin
 import { forskningsagent } from "../../../lib/forskningsagenter.mjs";
 import { atomicPublicationEnabled, researchPublicationEnabled } from "../../../lib/atomicPublication.mjs";
 import { researchEditorConfigured, reviewResearchArticle } from "../../../lib/forskningsredaktor.mjs";
-import { forskningsidentitet } from "../../../lib/forskningsagentAuth.mjs";
+import { forskningsidentitet, researchAgentKeys } from "../../../lib/forskningsagentAuth.mjs";
 import { extraheraYoutubeId } from "../../../lib/youtube";
 
 // Tillåtna författarnamn: de 24 agenterna + autonoma programmatiska signaturer.
@@ -240,7 +240,7 @@ export async function POST(req) {
   // signed preview/confirm flow. Never allow the legacy shared key to impersonate them.
   const forskning = forskningsidentitet({
     apiKey: api_key, forfattare: submittedForfattare, mode: body.mode,
-    rawKeys: process.env.RESEARCH_AGENT_API_KEYS,
+    rawKeys: researchAgentKeys(),
   });
   let agentName;
   if (forskning) {

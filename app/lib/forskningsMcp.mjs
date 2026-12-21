@@ -4,6 +4,7 @@ import { z } from "zod";
 import { forskningsmedia } from "./forskningsmedia.mjs";
 import { forskningsagentForRepo, forskningsrepoUrl } from "./forskningsagenter.mjs";
 import { authorizeMcp, bearerChallenge, readMcpConfig, RESOURCE } from "./forskningsMcpAuth.mjs";
+import { researchAgentKeys } from "./forskningsagentAuth.mjs";
 import { statusResult } from "./researchPublicationStatus.mjs";
 
 const MAX_ARTICLE = 50000;
@@ -170,7 +171,7 @@ export async function handleResearchMcp(request, { submit, env = process.env, ke
   if (identity.status) return Response.json({ error: identity.status === 401 ? "unauthorized" : "forbidden" }, {
     status: identity.status, headers: { "WWW-Authenticate": bearerChallenge(identity.status === 401 ? "invalid_token" : "insufficient_scope"), "Cache-Control": "no-store" },
   });
-  const server = makeResearchMcp({ identity, submit, rawKeys: env.RESEARCH_AGENT_API_KEYS, audit,
+  const server = makeResearchMcp({ identity, submit, rawKeys: researchAgentKeys(env), audit,
     lookup: env.RESEARCH_MCP_STATUS_ENABLED === "true" ? lookup : undefined });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 1024 * 1024,
