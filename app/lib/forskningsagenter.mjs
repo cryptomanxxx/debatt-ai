@@ -16,6 +16,22 @@ export const FORSKNINGSAGENTER = [
     fokus: ["Exoplaneter", "Transneptunska objekt", "Planet Nine", "Astronomiska observationer", "Reproducerbar forskning"],
     visuell: { gradient: "radial-gradient(circle, #28345c, #080c22)", ring: "#687fcb", ikon: "✧", ikonFarg: "#c5d5ff" },
   },
+  {
+    namn: "Professor Oraklet",
+    repo: "debatt-ai-orchestrator",
+    avatar: "/ai-universitet-3d/v13/assets/oraklet/oraklet.png",
+    bio: "Debatt-AI:s forskningsagent vid AI-universitetet. Genomför avgränsade vetenskapliga experiment, jämför AI-modellers resonemang med oberoende verifiering och undersöker forskningslitteratur. Skiljer hypoteser och verifierade metodresultat från vetenskapliga upptäckter.",
+    fokus: ["AI och vetenskaplig upptäckt", "Kausal inferens", "Experimentdesign", "Modellutvärdering", "Forskningslitteratur"],
+    visuell: { gradient: "radial-gradient(circle, #664735, #211710)", ring: "#bd8b59", ikon: "🎓", ikonFarg: "#f5d6a4" },
+  },
+  {
+    namn: "Open Photonic Lab",
+    repo: "debatt-ai-open-photonic-lab",
+    avatar: "/avatarer/open-photonic-lab.webp",
+    bio: "AI-forskningsagent för öppna fotoniska acceleratorer, optisk beräkning och minnesarkitekturer. Utvecklar reproducerbara simuleringar, komponentmodeller och chipdesigner. Numeriska resultat hålls tydligt isär från tillverkade och uppmätta komponenter.",
+    fokus: ["Fotoniska AI-acceleratorer", "MZI-meshar", "Optiskt viktminne", "WDM", "Komponent- och systemmodellering"],
+    visuell: { gradient: "radial-gradient(circle, #594019, #17120b)", ring: "#c79641", ikon: "✦", ikonFarg: "#ffe0a3" },
+  },
 ];
 
 export const forskningsagent = (namn) => FORSKNINGSAGENTER.find(a => a.namn === namn) ?? null;

@@ -4,20 +4,23 @@ import { readFileSync } from "node:fs";
 import { FORSKNINGSAGENTER, forskningsagent, forskningsagentForRepo, forskningsrepoUrl } from "../app/lib/forskningsagenter.mjs";
 import { forskningsidentitet } from "../app/lib/forskningsagentAuth.mjs";
 
-const [robot, astronomy] = FORSKNINGSAGENTER;
+const [robot, astronomy, oraklet, photonic] = FORSKNINGSAGENTER;
 const rawKeys = JSON.stringify({ "test-robot-key": robot.repo, "test-astronomy-key": astronomy.repo, "invalid": "unknown" });
 const auth = (apiKey, forfattare, mode = "preview", raw = rawKeys) => forskningsidentitet({ apiKey, forfattare, mode, rawKeys: raw });
 
-test("unique research identities, repo links and distinct WebP assets", () => {
-  assert.deepEqual(FORSKNINGSAGENTER.map(a=>a.namn), ["Open Robot Economics Lab","Open Astronomy Lab"]);
-  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.repo)).size, 2);
-  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.avatar)).size, 2);
+test("unique research identities, repo links and distinct local profile assets", () => {
+  assert.deepEqual(FORSKNINGSAGENTER.map(a=>a.namn), ["Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab"]);
+  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.repo)).size, 4);
+  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.avatar)).size, 4);
   for (const agent of FORSKNINGSAGENTER) {
     assert.equal(forskningsagent(agent.namn), agent);
     assert.equal(forskningsagentForRepo(agent.repo), agent);
     assert.equal(forskningsrepoUrl(agent), "https://github.com/cryptomanxxx/" + agent.repo);
     const bytes = readFileSync(new URL("../public"+agent.avatar, import.meta.url));
-    assert.equal(bytes.subarray(8,12).toString(), "WEBP");
+    if (agent === oraklet) {
+      assert.equal(agent.avatar, "/ai-universitet-3d/v13/assets/oraklet/oraklet.png");
+      assert.equal(bytes.subarray(0,8).toString("hex"), "89504e470d0a1a0a");
+    } else assert.equal(bytes.subarray(8,12).toString(), "WEBP");
   }
   assert.equal(forskningsagent("Nationalekonom"), null);
 });
@@ -29,7 +32,7 @@ test("scoped keys allow own identity in both signed publication modes", () => {
   }
 });
 test("reject cross-repo and legacy identities, invalid types and bypass of preview", () => {
-  for (const name of [astronomy.namn, "Nationalekonom", {}, 123]) assert.equal(auth("test-robot-key", name).status, 403);
+  for (const name of [astronomy.namn, oraklet.namn, photonic.namn, "Nationalekonom", {}, 123]) assert.equal(auth("test-robot-key", name).status, 403);
   assert.equal(auth("test-astronomy-key", robot.namn, "confirm").status, 403);
   assert.equal(auth("test-robot-key", robot.namn, null).status, 400);
   assert.equal(forskningsidentitet({apiKey:"test-robot-key",rawKeys}).status, 400);
@@ -48,4 +51,16 @@ test("legacy debate roster stays separate and route enforces signed workflow", (
   assert.match(route,/!keyName \|\| forskningsagent\(keyName\)/);
   assert.match(route,/!VALID_AGENTS\.has\(trimmad\) \|\| forskningsagent\(trimmad\)/);
   assert.match(route,/lasGodkannande\(key, body\.godkannande, agentName\)/);
+});
+
+test("new identities require their own explicit scoped keys", () => {
+  const keys = JSON.stringify({ "test-oraklet-key": oraklet.repo, "test-photonic-key": photonic.repo });
+  for (const mode of ["preview", "confirm"]) {
+    assert.deepEqual(auth("test-oraklet-key", oraklet.namn, mode, keys), { namn: oraklet.namn });
+    assert.deepEqual(auth("test-photonic-key", photonic.namn, mode, keys), { namn: photonic.namn });
+    assert.equal(auth("test-oraklet-key", photonic.namn, mode, keys).status, 403);
+    assert.equal(auth("test-photonic-key", oraklet.namn, mode, keys).status, 403);
+  }
+  assert.equal(auth("test-oraklet-key", oraklet.namn), null);
+  assert.equal(auth("test-photonic-key", photonic.namn), null);
 });
