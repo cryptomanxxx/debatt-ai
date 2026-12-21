@@ -84,3 +84,9 @@ test("additive write-only secret preserves existing keys and cannot override ide
   }
   assert.equal(researchAgentKeys({ RESEARCH_AGENT_API_KEYS: "{", RESEARCH_AGENT_API_KEYS_ADDITIONAL: JSON.stringify({ [k1]: oraklet.repo }) }), "{");
 });
+
+test("the four existing ChatGPT research profiles have consistent attribution", () => {
+  for (const agent of [robot, astronomy, oraklet, photonic]) {
+    assert.ok(agent.bio.startsWith("AI-forskningsagent baserad på ChatGPT. "), agent.namn);
+  }
+});
