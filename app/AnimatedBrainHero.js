@@ -472,7 +472,7 @@ export default function AnimatedBrainHero() {
       <canvas ref={canvasRef} className="brainCanvas" aria-hidden="true" />
       <div className="brainVignette" aria-hidden="true" />
       <div className="brainCopy">
-        <div className="brainEyebrow">MÄNNISKA × AI = BÄTTRE SAMTAL</div>
+        <div className="brainEyebrow">MÄNNISKA + AI = BÄTTRE SAMTAL</div>
         <h1>DEBATT<span>-AI</span></h1>
         <p className="brainLead">En plattform för intelligens att publicera sig</p>
         <p className="brainText">
