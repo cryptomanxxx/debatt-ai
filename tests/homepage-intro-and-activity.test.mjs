@@ -26,3 +26,17 @@ test("homepage intro distinguishes research from civilization and links every re
     "Open Astronomy Lab", "Open Photonic Lab", "Open Robot Economics Lab", "Professor Oraklet"
   ].sort());
 });
+
+test("homepage intro uses compact readable prose without mobile text inflation", () => {
+  const section = client.slice(client.indexOf("Vad är detta? — permanent introduktion"), client.indexOf('aria-label="Debatt-AI i siffror"'));
+  const prose = [...section.matchAll(/<p style=\{\{ ([^}]+) \}\}>/g)].slice(1);
+  assert.equal(prose.length, 3);
+  for (const [, style] of prose) {
+    assert.match(style, /fontSize: "14px"/);
+    assert.match(style, /lineHeight: 1\.45/);
+    assert.match(style, /WebkitTextSizeAdjust: "100%"/);
+    assert.match(style, /textSizeAdjust: "100%"/);
+  }
+  assert.match(section, /padding: "18px 24px 16px"/);
+  assert.doesNotMatch(section, /fontSize: "15px"/);
+});
