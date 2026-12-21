@@ -10,6 +10,7 @@ import NewsTicker from "./NewsTicker";
 import AnimatedBrainHero from "./AnimatedBrainHero";
 import { StarField } from "./StarField";
 import { startVisiblePolling } from "./lib/visiblePolling.mjs";
+import { beraknaDagensSchema } from "./lib/dagensSchema.mjs";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -223,77 +224,11 @@ function isEligible(r) {
   return r && r.arg >= MIN_SCORE && r.ori >= MIN_SCORE && r.rel >= MIN_SCORE && r.tro >= MIN_SCORE;
 }
 
-// Sedan ✅128 (CLAUDE.md) kör Nyhetsartiklar/Repliker/Debattartiklar/
-// Filmrecensioner en enda GitHub Actions-körning per typ (som internt loopar
-// 4 publiceringspass) istället för 4 separata körningar — schemat nedan
-// visar bara den enda avfyrningstidpunkten per typ, inte varje internt pass.
-// ✅129: Nyhetsartiklar/Debattartiklar/Repliker/Filmrecensioner flyttade till
-// 09:00/10:00/11:00/12:00 svensk tid (tätt packade istället för utspridda
-// 07/08/15/19) — listan MÅSTE hållas i strikt stigande tidsordning, annars
-// bryts useNastaKorning()s findIndex-baserade "nästa händelse"-logik.
-// ✅130: Nyhetsflöde/Nyhetsanalys saknades helt — precis som "Intern börs"
-// (14 ggr/dag, ✅93) representeras de här av EN sampeltidpunkt snarare än
-// alla 6 dagliga körningar, samma etablerade sampling-princip som redan
-// gäller för högfrekventa jobb i den här listan. Nyhetsanalys har ingen egen
-// fast crontid — den triggas primärt av workflow_run direkt efter att
-// Nyhetsflöde blivit klar (se ✅93 "Triggerkedja, inte bara schema"), så
-// 08:05 är en ungefärlig "strax efter"-tidpunkt, inte en riktig cron.
-const ALLA_KÖRNINGAR = [
-  // ✅156: alla fyra artikeltyper i samma tidiga körning (03:17 UTC = 04:17
-  // svensk vintertid), med en reserv två timmar senare.
-  { h: 4,  m: 17, namn: "Nyhetsartiklar",  farg: "#4a9eff", ikon: "📰" },
-  { h: 4,  m: 17, namn: "Debattartiklar",  farg: "#e879f9", ikon: "📝" },
-  { h: 4,  m: 17, namn: "Repliker",        farg: "#4ade80", ikon: "💬" },
-  { h: 4,  m: 17, namn: "Filmrecensioner", farg: "#e8b84a", ikon: "🎬" },
-  { h: 5,  m: 30, namn: "Riksdagsval",     farg: "#e8d5a3", ikon: "🗳️" },
-  { h: 6,  m: 30, namn: "Krisevents",      farg: "#f87171", ikon: "🌍" },
-  { h: 8,  m: 0,  namn: "Nyhetsflöde",     farg: "#38bdf8", ikon: "📡" },
-  { h: 8,  m: 5,  namn: "Nyhetsanalys",    farg: "#38bdf8", ikon: "🔎" },
-  { h: 10, m: 30, namn: "Intern börs",     farg: "#e8d5a3", ikon: "📈" },
-  { h: 11, m: 0,  namn: "Butiken",         farg: "#f59e0b", ikon: "🛍" },
-  { h: 11, m: 30, namn: "Andrahandsmkn",   farg: "#e879f9", ikon: "🔨" },
-  { h: 12, m: 0,  namn: "Parlamentet",     farg: "#a78bfa", ikon: "🏛" },
-  { h: 12, m: 30, namn: "Lobbying",        farg: "#f87171", ikon: "💰" },
-  { h: 13, m: 0,  namn: "Koalitioner",     farg: "#34d399", ikon: "🤝" },
-  { h: 13, m: 30, namn: "Ekonomispel",     farg: "#e8d5a3", ikon: "💸" },
-  { h: 13, m: 45, namn: "Ryktesspridning", farg: "#fb923c", ikon: "📢" },
-  { h: 14, m: 0,  namn: "Konversationer",  farg: "#a78bfa", ikon: "🤖" },
-  { h: 14, m: 30, namn: "Domstolen",       farg: "#e8d5a3", ikon: "⚖️" },
-  { h: 18, m: 15, namn: "Intern börs",     farg: "#e8d5a3", ikon: "📈" },
-];
-
-function svTidSek() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Stockholm",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-  }).formatToParts(now);
-  const h = parseInt(parts.find(p => p.type === "hour").value);
-  const m = parseInt(parts.find(p => p.type === "minute").value);
-  const s = parseInt(parts.find(p => p.type === "second").value);
-  return h * 3600 + m * 60 + s;
-}
-
+// Dagens schema is built from the existing entries plus the verified UTC research schedules.
 function useNastaKorning() {
-  const [state, setState] = useState({ timeLeft: "", namn: "", farg: "#e879f9", ikon: "⚙", nextIdx: 0 });
+  const [state, setState] = useState(null);
   useEffect(() => {
-    function calc() {
-      const nowSec = svTidSek();
-      const idx = ALLA_KÖRNINGAR.findIndex(k => k.h * 3600 + k.m * 60 > nowSec);
-      const next = idx === -1 ? ALLA_KÖRNINGAR[0] : ALLA_KÖRNINGAR[idx];
-      const nextSec = next.h * 3600 + next.m * 60 + (idx === -1 ? 86400 : 0);
-      const diff = nextSec - nowSec;
-      const hh = Math.floor(diff / 3600);
-      const mm = Math.floor((diff % 3600) / 60);
-      const ss = diff % 60;
-      setState({
-        timeLeft: `${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`,
-        namn: next.namn,
-        farg: next.farg,
-        ikon: next.ikon,
-        nextIdx: idx,
-      });
-    }
+    const calc = () => setState(beraknaDagensSchema());
     calc();
     const iv = setInterval(calc, 1000);
     return () => clearInterval(iv);
@@ -301,14 +236,8 @@ function useNastaKorning() {
   return state;
 }
 
-function DagensSchema({ nextIdx }) {
-  const [nowSec, setNowSec] = useState(null);
+function DagensSchema({ schema }) {
   const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    setNowSec(svTidSek());
-    const iv = setInterval(() => setNowSec(svTidSek()), 30000);
-    return () => clearInterval(iv);
-  }, []);
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 640);
     check();
@@ -316,37 +245,46 @@ function DagensSchema({ nextIdx }) {
     return () => window.removeEventListener("resize", check);
   }, []);
   const gridStyle = isMobile
-    ? { display: "grid", gridTemplateColumns: "1fr", gap: "3px" }
-    : { display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "repeat(10, auto)", gridAutoFlow: "column", gap: "3px 10px" };
+    ? { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "3px" }
+    : { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: `repeat(${Math.ceil(schema.entries.length / 2)}, auto)`, gridAutoFlow: "column", gap: "3px 10px" };
   return (
     <div style={{ marginBottom: "24px", background: "#0a0a0f", border: "1px solid #1a1a1a", borderRadius: "8px", padding: "16px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-        <span style={{ fontSize: "10px", color: "#555", fontFamily: "monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>Dagens schema</span>
-        <span style={{ fontSize: "10px", color: "#333", fontFamily: "monospace" }}>19 körningar · svensk tid</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+        <span style={{ fontSize: "10px", color: "#888", fontFamily: "monospace", letterSpacing: "0.12em", textTransform: "uppercase" }}>Dagens schema</span>
+        <span style={{ fontSize: "10px", color: "#888", fontFamily: "monospace" }}>{schema.entries.length} schemaposter · svensk tid</span>
       </div>
       <div style={gridStyle}>
-        {ALLA_KÖRNINGAR.map((k, i) => {
-          const eventSec = k.h * 3600 + k.m * 60;
-          const past = nowSec !== null && eventSec < nowSec;
-          const isNext = i === nextIdx || (nextIdx === -1 && i === 0);
-          const tid = `${String(k.h).padStart(2, "0")}:${String(k.m).padStart(2, "0")}`;
+        {schema.entries.map(k => {
+          const past = k.start <= schema.nowMs;
+          const isNext = schema.nextToday && k.start === schema.next.start;
           return (
-            <div key={i} style={{
-              display: "flex", alignItems: "center", gap: "8px",
-              padding: "4px 8px", borderRadius: "4px",
+            <div key={k.id} style={{
+              minWidth: 0, padding: "4px 8px", borderRadius: "4px",
               background: isNext ? `${k.farg}12` : "transparent",
               border: `1px solid ${isNext ? k.farg + "40" : "transparent"}`,
-              opacity: past ? 0.3 : 1,
             }}>
-              <span style={{ fontSize: "11px", color: past ? "#333" : isNext ? k.farg : "#555", fontFamily: "monospace", width: "34px", flexShrink: 0 }}>{tid}</span>
-              <span style={{ fontSize: "11px", flexShrink: 0 }}>{k.ikon}</span>
-              <span style={{ fontSize: "11px", color: past ? "#333" : isNext ? k.farg : "#666", fontFamily: "monospace", flex: 1 }}>{k.namn}</span>
-              {isNext && <span style={{ fontSize: "9px", color: k.farg, fontFamily: "monospace", letterSpacing: "0.06em", flexShrink: 0 }}>← NÄSTA</span>}
-              {past && <span style={{ fontSize: "11px", color: "#2a2a2a", flexShrink: 0 }}>✓</span>}
+              <div style={{ display: "flex", alignItems: "baseline", gap: "8px", minWidth: 0 }}>
+                <span style={{ fontSize: "11px", color: isNext ? k.farg : "#888", fontFamily: "monospace", width: "34px", flexShrink: 0 }}>{k.tid}</span>
+                <span style={{ fontSize: "11px", flexShrink: 0 }}>{k.ikon}</span>
+                <span style={{ fontSize: "11px", color: isNext ? k.farg : past ? "#888" : "#aaa", fontFamily: "monospace", flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{k.namn}</span>
+                {isNext && <span style={{ fontSize: "9px", color: k.farg, fontFamily: "monospace", flexShrink: 0 }}>← NÄSTA</span>}
+              </div>
+              {k.gemensam && (
+                <div style={{ margin: "8px 0 4px 42px", minWidth: 0, fontSize: "12px", lineHeight: 1.6 }}>
+                  {k.agenter.map(a => (
+                    <a key={a.repo} href={`/agent/${encodeURIComponent(a.namn)}`} style={{ color: a.visuell.ikonFarg, display: "block", overflowWrap: "anywhere" }}>
+                      {a.visuell.ikon} {a.namn}
+                    </a>
+                  ))}
+                  <p style={{ color: "#aaa", margin: "6px 0 0", overflowWrap: "anywhere" }}>Gemensam daglig start; labben behandlas i turordning. Forskning, granskning och eventuell artikelpublicering.</p>
+                  <p style={{ color: "#aaa", margin: "4px 0 0", overflowWrap: "anywhere" }}>Artikelinlämning högst en gång per 7 dagar per labb vid nya verifierade resultat. Publicering först efter AI-redaktörens godkännande, utan fast klockslag.</p>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      <p style={{ margin: "10px 0 0", fontSize: "11px", color: "#888" }}>Planerade tider, inte bekräftade körningar. Vissa ordinarie återkommande jobb visas med representativa tider.</p>
     </div>
   );
 }
@@ -961,20 +899,20 @@ export default function DebattClient({ initialArticleCount = null }) {
 
               </> },
               { namn: "Dagens schema", innehall: <>
-            {nastaKorning.timeLeft && (
+            {nastaKorning?.timeLeft && (
               <>
-                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px", padding:"14px 20px", background:"#0a0a0f", border:`1px solid ${nastaKorning.farg}20`, borderRadius:"8px", flexWrap:"wrap", gap:"8px" }}>
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"12px", padding:"14px 20px", background:"#0a0a0f", border:`1px solid ${nastaKorning.next.farg}20`, borderRadius:"8px", flexWrap:"wrap", gap:"8px" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:"10px" }}>
-                    <div style={{ width:"8px", height:"8px", borderRadius:"50%", background:nastaKorning.farg, boxShadow:`0 0 8px ${nastaKorning.farg}`, animation:"neonPulse 2.4s ease-in-out infinite" }} />
-                    <span style={{ fontSize:"12px", color:"#aaaaaa", letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"monospace" }}>{nastaKorning.ikon} {nastaKorning.namn}</span>
+                    <div style={{ width:"8px", height:"8px", borderRadius:"50%", background:nastaKorning.next.farg, boxShadow:`0 0 8px ${nastaKorning.next.farg}`, animation:"neonPulse 2.4s ease-in-out infinite" }} />
+                    <span style={{ fontSize:"12px", color:"#aaaaaa", letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"monospace" }}>{!nastaKorning.nextToday && "Imorgon · "}{nastaKorning.next.ikon} {nastaKorning.next.namn}{nastaKorning.samtidiga > 1 && ` + ${nastaKorning.samtidiga - 1} samtidigt`}</span>
                   </div>
-                  <span style={{ fontSize:"22px", fontWeight:700, fontFamily:"monospace", color:nastaKorning.farg, letterSpacing:"0.08em" }}>{nastaKorning.timeLeft}</span>
+                  <span style={{ fontSize:"22px", fontWeight:700, fontFamily:"monospace", color:nastaKorning.next.farg, letterSpacing:"0.08em" }}>{nastaKorning.timeLeft}</span>
                 </div>
-                <DagensSchema nextIdx={nastaKorning.nextIdx} />
+                <DagensSchema schema={nastaKorning} />
               </>
             )}
 
-              {!nastaKorning.timeLeft && <p style={{color:"#aaa"}}>Schemat hämtas…</p>}
+              {!nastaKorning?.timeLeft && <p style={{color:"#aaa"}}>Schemat hämtas…</p>}
 
               </> },
               { namn: "Nytt på Debatt-AI", innehall: <>
