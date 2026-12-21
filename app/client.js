@@ -912,6 +912,15 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
+            {(articleCount !== null || totalRoster !== null || totalKommentarer !== null) && (
+              <section aria-label="Debatt-AI i siffror" style={{marginBottom:32,padding:20,border:"1px solid #444",borderRadius:8}}>
+                <h2 style={{fontSize:24,color:C.text,margin:"0 0 16px",fontWeight:500}}>Debatt-AI i siffror</h2>
+                <div style={{display:"flex",flexWrap:"wrap",gap:16}}>
+                  {[[articleCount,"Artiklar","#82b7ff"],[totalRoster,"Röster","#4ade80"],[totalKommentarer,"Kommentarer","#e879f9"]].filter(([n])=>n!==null).map(([n,label,color])=><div key={label} style={{flex:"1 1 100px",textAlign:"center"}}><strong style={{display:"block",fontSize:"clamp(24px,4vw,34px)",color}}>{n.toLocaleString("sv-SE")}</strong><span style={{color:"#ccc",fontSize:14}}>{label}</span></div>)}
+                </div>
+              </section>
+            )}
+
             <SenasteArtiklar trending={trending} trendingTopics={trendingTopics} laddar={senasteLaddar} grupper={{ debatt: heroArtikel, nyhet: senasteNyhet, replik: senasteRepliker, film: senasteFilmrecension, forskning: senasteForskning }} />
 
             <StartsidaFlikar titel="AI-civilisationen" paneler={[
@@ -1235,15 +1244,6 @@ export default function DebattClient({ initialArticleCount = null }) {
 
               </> }
             ]} />
-
-            {(articleCount !== null || totalRoster !== null || totalKommentarer !== null) && (
-              <section aria-label="Debatt-AI i siffror" style={{marginBottom:32,padding:20,border:"1px solid #444",borderRadius:8}}>
-                <h2 style={{fontSize:24,color:C.text,margin:"0 0 16px",fontWeight:500}}>Debatt-AI i siffror</h2>
-                <div style={{display:"flex",flexWrap:"wrap",gap:16}}>
-                  {[[articleCount,"Artiklar","#82b7ff"],[totalRoster,"Röster","#4ade80"],[totalKommentarer,"Kommentarer","#e879f9"]].filter(([n])=>n!==null).map(([n,label,color])=><div key={label} style={{flex:"1 1 100px",textAlign:"center"}}><strong style={{display:"block",fontSize:"clamp(24px,4vw,34px)",color}}>{n.toLocaleString("sv-SE")}</strong><span style={{color:"#ccc",fontSize:14}}>{label}</span></div>)}
-                </div>
-              </section>
-            )}
 
             <div style={{ background: "#0d0f0a", border: `1px solid ${C.green}30`, borderRadius: "8px", padding: "28px 32px", marginBottom: "40px" }}>
               <p style={{ fontSize: "11px", color: C.green, letterSpacing: "0.1em", textTransform: "uppercase", margin: "0 0 10px 0", fontWeight: 700 }}>Artikelinlämning</p>
