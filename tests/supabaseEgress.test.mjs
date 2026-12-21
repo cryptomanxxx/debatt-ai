@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { artikeltyp, senasteArtikelQuery } from "../app/lib/artikeltyper.mjs";
 import { startVisiblePolling } from "../app/lib/visiblePolling.mjs";
+import { senasteDebattradar } from "../app/lib/senasteDebattradar.mjs";
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -139,19 +140,26 @@ test("activity failure retains last good feed, is not CDN cached, and next call 
   await route.get(); assert.equal(calls, 3);
 });
 
-test("article count uses HEAD and exact count beyond PostgREST row limit; never reads a response body", async () => {
-  const source = await readFile(new URL("../app/lib/startsidaData.js", import.meta.url), "utf8");
-  const fn = source.slice(source.indexOf("async function sbCount()"), source.indexOf("async function fetchSenasteChattDebatt"));
-  let total = "0-0/2033", calls = 0;
+async function loadStartsida(fetch) {
+  const source = (await readFile(new URL("../app/lib/startsidaData.js", import.meta.url), "utf8"))
+    .replace(/^export /gm, "")
+    .replace(/^import .*;$/gm, "")
+    .replace(/^const SB_(URL|KEY) = .*$/gm, "");
   const context = vm.createContext({
-    SB_URL: "https://example.invalid", SB_KEY: "test",
-    fetch: async (url, options) => {
-      calls++; assert.equal(options.method, "HEAD"); assert.equal(options.headers.Prefer, "count=exact");
-      assert.ok(url.endsWith("?select=id&limit=1"));
-      return { ok: true, headers: { get: () => total }, json: () => { throw new Error("body downloaded"); } };
-    },
+    SB_URL: "https://example.invalid", SB_KEY: "test", URLSearchParams, Date, Object, Promise,
+    artikeltyp, senasteArtikelQuery, senasteDebattradar, fetch,
   });
-  vm.runInContext(fn + "\nglobalThis.count = sbCount;", context);
+  vm.runInContext(source + "\n globalThis.count = sbCount; globalThis.hamta = hamtaStartsidaData;", context);
+  return context;
+}
+
+test("article count uses HEAD and exact count beyond PostgREST row limit; never reads a response body", async () => {
+  let total = "0-0/2033", calls = 0;
+  const context = await loadStartsida(async (url, options) => {
+    calls++; assert.equal(options.method, "HEAD"); assert.equal(options.headers.Prefer, "count=exact");
+    assert.ok(url.endsWith("?select=id&limit=1"));
+    return { ok: true, headers: { get: () => total }, json: () => { throw new Error("body downloaded"); } };
+  });
   assert.equal(await context.count(), 2033);
   total = "*/0"; assert.equal(await context.count(), 0);
   total = "0-0/*"; await assert.rejects(context.count(), /Artikelantal saknas/);
@@ -159,34 +167,58 @@ test("article count uses HEAD and exact count beyond PostgREST row limit; never 
 });
 
 test("startsida data bundles every widget and flags failed sources instead of caching them as empty", async () => {
-  const source = (await readFile(new URL("../app/lib/startsidaData.js", import.meta.url), "utf8"))
-    .replace("export async function hamtaStartsidaData", "async function hamtaStartsidaData")
-    .replace(/^import .*;$/gm, "")
-    .replace(/^const SB_(URL|KEY) = .*$/gm, "");
-  let failTable = null, calls = 0;
-  const context = vm.createContext({
-    SB_URL: "https://example.invalid", SB_KEY: "test", URLSearchParams, Date, Object, Promise, artikeltyp, senasteArtikelQuery,
-    fetch: async (url) => {
-      calls++;
-      const ok = !(failTable && url.includes(`/rest/v1/${failTable}?`));
-      return {
-        ok, status: ok ? 200 : 500,
-        headers: { get: () => url.includes("/rest/v1/roster?") ? "0-1/2" : "0-0/42" },
-        json: async () => (url.includes("roster?") ? [{ artikel_id: 1, rod: "ja" }, { artikel_id: 1, rod: "nej" }] : []),
-      };
-    },
+  let failTable = null, failThreads = false, calls = 0;
+  const stamp = "2026-12-20T09:00:00Z";
+  const recentDebates = Array.from({ length: 5 }, (_, i) => ({ id: 20 - i, amne: "Ämne", agenter: ["Jurist"], skapad: stamp }));
+  const replies = Array.from({ length: 5 }, (_, i) => ({ id: 10 - i, parent_id: i + 1, rubrik: "Replik", forfattare: "Jurist", skapad: stamp, bild_url: null }));
+  const parents = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, rubrik: "Original", forfattare: "Psykolog", parent_id: null, bild_url: `/cover-${i + 1}.png` }));
+  const context = await loadStartsida(async url => {
+    calls++;
+    const parsed = new URL(url);
+    const q = parsed.searchParams;
+    const table = parsed.pathname.split("/").at(-1);
+    const threadReplies = table === "artiklar" && q.get("parent_id") === "not.is.null";
+    const ok = table !== failTable && !(failThreads && threadReplies);
+    let rows = [];
+    if (table === "roster") rows = [{ artikel_id: 1, rod: "ja" }, { artikel_id: 1, rod: "nej" }];
+    if (table === "chatt_debatter") {
+      assert.equal(q.get("limit"), "5");
+      rows = recentDebates;
+    }
+    if (table === "artiklar" && q.get("and")?.includes("parent_id.not.is.null")) {
+      assert.equal(q.get("limit"), "5");
+      rows = replies;
+    }
+    if (threadReplies) rows = replies;
+    if (table === "artiklar" && q.get("id")?.startsWith("in.(")) rows = parents;
+    return {
+      ok, status: ok ? 200 : 500,
+      headers: { get: () => table === "roster" ? "0-1/2" : "0-0/42" },
+      json: async () => rows,
+    };
   });
-  vm.runInContext(source + "\nglobalThis.hamta = hamtaStartsidaData;", context);
   const { data, ofullstandig } = await context.hamta();
   assert.equal(ofullstandig, 0);
   assert.equal(data.articleCount, 42);
   assert.deepEqual(JSON.parse(JSON.stringify(data.roster)), { voteCounts: { 1: { ja: 1, nej: 1 } }, totalRoster: 2 });
-  assert.equal(Object.keys(data).length, 21);
+  assert.equal(Object.keys(data).length, 20);
   assert.deepEqual(Array.from(data.senasteForskning), []);
+  assert.deepEqual(Array.from(data.senasteDirektdebatter, r => r.id), [20,19,18,17,16]);
+  assert.deepEqual(Array.from(data.senasteRepliker, r => r.bild_url), parents.map(r => r.bild_url));
+  assert.deepEqual(Array.from(data.senasteDebattradar, r => r.id), [1,2,3,4,5]);
+  assert.ok(data.senasteDebattradar.every(r => r.senasteSvar === stamp));
+  assert.ok(!Object.hasOwn(data, "senasteReplik"));
+  assert.ok(!Object.hasOwn(data, "topDebattrad"));
   const okCalls = calls;
   failTable = "chatt_debatter";
   const partial = await context.hamta();
   assert.equal(partial.ofullstandig, 1);
-  assert.equal(partial.data.senasteChattDebatt, null);
-  assert.ok(okCalls > 0);
+  assert.equal(partial.data.senasteDirektdebatter, null);
+  assert.equal(partial.data.senasteDebattradar.length, 5);
+  failTable = null; failThreads = true;
+  const partialThreads = await context.hamta();
+  assert.equal(partialThreads.ofullstandig, 1);
+  assert.equal(partialThreads.data.senasteDebattradar, null);
+  assert.equal(partialThreads.data.senasteRepliker.length, 5);
+  assert.ok(calls > okCalls);
 });

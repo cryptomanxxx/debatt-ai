@@ -41,7 +41,7 @@ export function senasteArtikelQuery(typ) {
     select: "id,rubrik,forfattare,kalla,skapad,filmrecension,parent_id,nyhetskalla,bild_url,youtube_video_id",
     and: `(${conditions[typ]})`,
     order: "skapad.desc.nullslast,id.desc",
-    limit: "4",
+    limit: typ === "replik" ? "5" : "4",
   }).toString();
 }
 

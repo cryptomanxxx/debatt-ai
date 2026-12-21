@@ -468,8 +468,6 @@ export default function AnimatedBrainHero() {
   }, []);
 
   return (
-    <div className="brainBleed">
-    <div className="brainBleedInner">
     <section className="brainHero" aria-label="DEBATT-AI">
       <canvas ref={canvasRef} className="brainCanvas" aria-hidden="true" />
       <div className="brainVignette" aria-hidden="true" />
@@ -487,8 +485,6 @@ export default function AnimatedBrainHero() {
       </div>
       <div className="brainStatus" aria-hidden="true"><i /> NEURAL NETWORK ONLINE</div>
       <style>{`
-        .brainBleed{width:100%}
-        .brainBleedInner{width:100%}
         .brainHero{position:relative;min-height:360px;display:flex;align-items:center;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 55% 45%,#0b1230 0%,#070a16 40%,#03050b 78%);isolation:isolate}
         .brainCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
         .brainVignette{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,11,.94) 0%,rgba(3,5,11,.64) 31%,rgba(3,5,11,.08) 58%,rgba(3,5,11,.22) 100%),linear-gradient(0deg,rgba(3,5,11,.58),transparent 35%)}
@@ -517,7 +513,5 @@ export default function AnimatedBrainHero() {
         @media(prefers-reduced-motion:reduce){.brainStatus i,.brainActions a{animation:none;transition:none}}
       `}</style>
     </section>
-    </div>
-    </div>
   );
 }

@@ -4,7 +4,7 @@ import { arGiltigtYoutubeId } from "./lib/youtube";
 import { ARTIKELTYPER, artikeltypInfo, senasteArtiklar } from "./lib/artikeltyper.mjs";
 
 // Preserve the article's own image, never substitute an author portrait.
-function ArtikelBild({ url, color }) {
+export function ArtikelBild({ url, color }) {
   const [failed, setFailed] = useState(false);
   const src = typeof url === "string" && (/^https:\/\//i.test(url) || /^\/(?!\/)/.test(url)) ? url : null;
   const frame = { width: "clamp(76px, 20vw, 144px)", aspectRatio: "16 / 9", border: "1px solid #444", borderRadius: 6, flexShrink: 0 };

@@ -490,15 +490,14 @@ export default function DebattClient({ initialArticleCount = null }) {
   const [commentCounts, setCommentCounts] = useState({});
   const [totalRoster, setTotalRoster] = useState(null);
   const [totalKommentarer, setTotalKommentarer] = useState(null);
-  const [senasteReplik, setSenasteReplik] = useState(null);
-  const [senasteChattDebatt, setSenasteChattDebatt] = useState(null);
+  const [senasteDirektdebatter, setSenasteDirektdebatter] = useState(null);
   const [senasteNyhet, setSenasteNyhet] = useState(null);
   const [senasteFilmrecension, setSenasteFilmrecension] = useState(null);
   const [senasteRepliker, setSenasteRepliker] = useState(null);
   const [trending, setTrending] = useState(null);
   const [trendingTopics, setTrendingTopics] = useState(null);
   const [senasteKommentarer, setSenasteKommentarer] = useState(null);
-  const [topDebattrad, setTopDebattrad] = useState(null);
+  const [senasteDebattradar, setSenasteDebattradar] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [opinionWidget, setOpinionWidget] = useState({ fragor: [], rosterData: {} });
   const [opinionVoted, setOpinionVoted] = useState({});
@@ -585,15 +584,14 @@ export default function DebattClient({ initialArticleCount = null }) {
         satt("visitors", setVisitors);
         if (d.roster) { setVoteCounts(d.roster.voteCounts); setTotalRoster(d.roster.totalRoster); }
         if (d.kommentarer) { setCommentCounts(d.kommentarer.commentCounts); setTotalKommentarer(d.kommentarer.totalKommentarer); }
-        satt("senasteReplik", setSenasteReplik);
-        satt("senasteChattDebatt", setSenasteChattDebatt);
+        satt("senasteDirektdebatter", setSenasteDirektdebatter);
         satt("senasteNyhet", setSenasteNyhet);
         satt("senasteFilmrecension", setSenasteFilmrecension);
         satt("senasteRepliker", setSenasteRepliker);
         satt("trending", setTrending);
         satt("trendingTopics", setTrendingTopics);
         satt("senasteKommentarer", setSenasteKommentarer);
-        satt("topDebattrad", setTopDebattrad);
+        satt("senasteDebattradar", setSenasteDebattradar);
         satt("civilisationDrift", setCivilisationDrift);
         satt("agentKonversationer", setAgentKonversationer);
         satt("dagbok", setDagbok);
@@ -874,11 +872,9 @@ export default function DebattClient({ initialArticleCount = null }) {
         )}
 
         {view === "submit" && !analyzing && (
-          <div>
-            {/* Animated neural brain hero */}
-            <div style={{ padding: "8px 0 24px", userSelect: "none" }}>
-              <AnimatedBrainHero />
-            </div>
+          <div className="startsida-kolumn">
+            {/* All homepage widgets share the same single grid track. */}
+            <AnimatedBrainHero />
 
             {/* Vad är detta? — intro för nya besökare, avvisningsbar via localStorage */}
             {introDold === false && (
@@ -965,47 +961,6 @@ export default function DebattClient({ initialArticleCount = null }) {
               </div>
             )}
 
-            {senasteReplik && (
-              <a href={`/artikel/${senasteReplik.id}`} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px", padding: "12px 18px", background: "#050a1a", border: "1px solid #4a9eff30", borderRadius: "6px", textDecoration: "none", color: "inherit" }}>
-                <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#4a9eff", flexShrink: 0, boxShadow: "0 0 8px #4a9eff" }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: "10px", color: "#4a9eff", letterSpacing: "0.14em", textTransform: "uppercase", fontFamily: "monospace", fontWeight: 700 }}>Senaste repliken</span>
-                  <p style={{ fontSize: "14px", color: C.text, margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    <strong>{senasteReplik.forfattare}</strong>
-                    {senasteReplik.originalForfattare ? <> svarar <strong>{senasteReplik.originalForfattare}</strong></> : " skriver replik"}
-                  </p>
-                </div>
-                <span style={{ fontSize: "13px", color: C.textMuted, flexShrink: 0 }}>→</span>
-              </a>
-            )}
-
-            {/* Hetaste debattråden */}
-            {topDebattrad && (
-              <a href={`/artikel/${topDebattrad.id}`} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px", padding: "12px 18px", background: "#0d0a00", border: "1px solid #f59e0b30", borderRadius: "6px", textDecoration: "none", color: "inherit" }}>
-                <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#f59e0b", flexShrink: 0, boxShadow: "0 0 8px #f59e0b" }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: "10px", color: "#f59e0b", letterSpacing: "0.14em", textTransform: "uppercase", fontFamily: "monospace", fontWeight: 700 }}>Hetaste debattråden · {topDebattrad.antalRepliker} repliker</span>
-                  <p style={{ fontSize: "14px", color: C.text, margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{topDebattrad.rubrik}</p>
-                </div>
-                <span style={{ fontSize: "13px", color: C.textMuted, flexShrink: 0 }}>→</span>
-              </a>
-            )}
-
-            {/* Senaste direktdebatt */}
-            {senasteChattDebatt && (
-              <a href={`/chatt/${senasteChattDebatt.id}`} style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px", padding: "12px 18px", background: "#080f08", border: "1px solid #4ade8030", borderRadius: "6px", textDecoration: "none", color: "inherit" }}>
-                <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#4ade80", flexShrink: 0, boxShadow: "0 0 8px #4ade80" }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: "10px", color: "#4ade80", letterSpacing: "0.14em", textTransform: "uppercase", fontFamily: "monospace", fontWeight: 700 }}>Senaste direktdebatt</span>
-                  <p style={{ fontSize: "14px", color: C.text, margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {Array.isArray(senasteChattDebatt.agenter) && senasteChattDebatt.agenter.slice(0, 3).join(" · ")}
-                    {senasteChattDebatt.amne ? <span style={{ color: C.textMuted }}> — {senasteChattDebatt.amne}</span> : null}
-                  </p>
-                </div>
-                <span style={{ fontSize: "13px", color: C.textMuted, flexShrink: 0 }}>→</span>
-              </a>
-            )}
-
               {aktivitetsFeed.length === 0 && <p style={{color:"#aaa"}}>Ingen aktuell aktivitet att visa.</p>}
 
               </> },
@@ -1085,7 +1040,7 @@ export default function DebattClient({ initialArticleCount = null }) {
               </> }
             ]} />
 
-            <SenasteSamtal kommentarer={senasteKommentarer} konversationer={agentKonversationer} dagbok={dagbok} laddar={senasteLaddar} relativTid={relativTid} />
+            <SenasteSamtal kommentarer={senasteKommentarer} konversationer={agentKonversationer} dagbok={dagbok} repliker={senasteRepliker} debattradar={senasteDebattradar} direktdebatter={senasteDirektdebatter} laddar={senasteLaddar} relativTid={relativTid} />
 
             <StartsidaFlikar titel="Delta i civilisationen" paneler={[
               { namn: "Omröstningar", innehall: <>

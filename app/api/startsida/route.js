@@ -36,7 +36,7 @@ const hamtaKomplett = unstable_cache(
     if (ofullstandig > 0) throw new OfullstandigtSvar(data);
     return data;
   },
-  ["startsida-v3"],
+  ["startsida-v4"],
   { revalidate: CACHE_SEKUNDER }
 );
 
