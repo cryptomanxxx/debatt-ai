@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beraknaDagensSchema } from "../app/lib/dagensSchema.mjs";
 const get = (iso) => beraknaDagensSchema(new Date(iso));
 const cycle = (s) => s.entries.find(k => k.id === "forskningscykel");
@@ -52,4 +53,17 @@ test("countdown moves beyond a scheduled slot without inferring completion", () 
   assert.equal(atStart.next.id, "oraklet-litteratur");
   assert.equal(atStart.timeLeft, "00:11:00");
   assert.equal(cycle(atStart).start, Date.parse("2026-12-21T09:30:00Z"));
+});
+
+test("research detail section sits outside the schedule rows and fits its container", () => {
+  const client = readFileSync(new URL("../app/client.js", import.meta.url), "utf8");
+  const section = client.slice(client.indexOf("function DagensSchema"), client.indexOf("// ── Main", client.indexOf("function DagensSchema")));
+  const rowsEnd = section.indexOf("})}\n      </div>");
+  const details = section.indexOf('<section className="dagens-schema-forskning"');
+  assert.ok(rowsEnd >= 0 && details > rowsEnd, "details must occupy the full panel, not one schedule column");
+  assert.doesNotMatch(section.slice(0, rowsEnd), /\.agenter\.map/);
+  assert.match(section.slice(details), /forskning\.agenter\.map/);
+  assert.match(section.slice(details), /Högst en artikelinlämning per labb var sjunde dag/);
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.dagens-schema-forskning\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*260px\),\s*1fr\)\)/);
 });

@@ -292,3 +292,18 @@ html, body {
   margin: 8px 0 24px;
   user-select: none;
 }
+
+/* Research details occupy the full width under the chronological list.
+   Two balanced tracks where the panel has room, one on narrow containers. */
+.dagens-schema-forskning {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px 24px;
+  margin-top: 12px;
+  padding: 12px 8px 4px;
+  border-top: 1px solid #25252f;
+}
+.dagens-schema-forskning > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
