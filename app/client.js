@@ -247,6 +247,7 @@ function DagensSchema({ schema }) {
   const gridStyle = isMobile
     ? { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "3px" }
     : { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: `repeat(${Math.ceil(schema.entries.length / 2)}, auto)`, gridAutoFlow: "column", gap: "3px 10px" };
+  const forskning = schema.entries.find(k => k.gemensam);
   return (
     <div style={{ marginBottom: "24px", background: "#0a0a0f", border: "1px solid #1a1a1a", borderRadius: "8px", padding: "16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
@@ -269,21 +270,30 @@ function DagensSchema({ schema }) {
                 <span style={{ fontSize: "11px", color: isNext ? k.farg : past ? "#888" : "#aaa", fontFamily: "monospace", flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{k.namn}</span>
                 {isNext && <span style={{ fontSize: "9px", color: k.farg, fontFamily: "monospace", flexShrink: 0 }}>← NÄSTA</span>}
               </div>
-              {k.gemensam && (
-                <div style={{ margin: "8px 0 4px 42px", minWidth: 0, fontSize: "12px", lineHeight: 1.6 }}>
-                  {k.agenter.map(a => (
-                    <a key={a.repo} href={`/agent/${encodeURIComponent(a.namn)}`} style={{ color: a.visuell.ikonFarg, display: "block", overflowWrap: "anywhere" }}>
-                      {a.visuell.ikon} {a.namn}
-                    </a>
-                  ))}
-                  <p style={{ color: "#aaa", margin: "6px 0 0", overflowWrap: "anywhere" }}>Gemensam daglig start; labben behandlas i turordning. Forskning, granskning och eventuell artikelpublicering.</p>
-                  <p style={{ color: "#aaa", margin: "4px 0 0", overflowWrap: "anywhere" }}>Artikelinlämning högst en gång per 7 dagar per labb vid nya verifierade resultat. Publicering först efter AI-redaktörens godkännande, utan fast klockslag.</p>
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+      {forskning && (
+        <section className="dagens-schema-forskning" aria-label="Forskning och publicering">
+          <div>
+            <h4 style={{ margin: "0 0 6px", color: "#c5d5ff", fontFamily: "monospace", fontSize: "11px", letterSpacing: "0.06em" }}>{forskning.tid} · FORSKNINGSAGENTER</h4>
+            <div style={{ display: "grid", gap: "4px" }}>
+              {forskning.agenter.map(a => (
+                <a key={a.repo} href={`/agent/${encodeURIComponent(a.namn)}`} style={{ color: a.visuell.ikonFarg, fontSize: "13px", lineHeight: 1.4, overflowWrap: "anywhere" }}>
+                  {a.visuell.ikon} {a.namn}
+                </a>
+              ))}
+            </div>
+            <p style={{ color: "#aaa", margin: "8px 0 0", fontSize: "12px", lineHeight: 1.5 }}>Daglig gemensam start. Labben forskar i turordning.</p>
+          </div>
+          <div>
+            <h4 style={{ margin: "0 0 6px", color: "#c5d5ff", fontFamily: "monospace", fontSize: "11px", letterSpacing: "0.06em" }}>FORSKNINGSARTIKLAR</h4>
+            <p style={{ color: "#bbb", margin: "0 0 6px", fontSize: "12px", lineHeight: 1.5 }}>Högst en artikelinlämning per labb var sjunde dag, endast vid nya verifierade resultat.</p>
+            <p style={{ color: "#bbb", margin: 0, fontSize: "12px", lineHeight: 1.5 }}>Publicering efter AI-redaktörens godkännande, utan fast klockslag.</p>
+          </div>
+        </section>
+      )}
       <p style={{ margin: "10px 0 0", fontSize: "11px", color: "#888" }}>Planerade tider, inte bekräftade körningar. Vissa ordinarie återkommande jobb visas med representativa tider.</p>
     </div>
   );
