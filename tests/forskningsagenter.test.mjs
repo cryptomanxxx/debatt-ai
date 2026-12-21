@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FORSKNINGSAGENTER, forskningsagent, forskningsagentForRepo, forskningsrepoUrl } from "../app/lib/forskningsagenter.mjs";
-import { forskningsidentitet } from "../app/lib/forskningsagentAuth.mjs";
+import { forskningsidentitet, researchAgentKeys } from "../app/lib/forskningsagentAuth.mjs";
 
 const [robot, astronomy, oraklet, photonic] = FORSKNINGSAGENTER;
 const rawKeys = JSON.stringify({ "test-robot-key": robot.repo, "test-astronomy-key": astronomy.repo, "invalid": "unknown" });
@@ -47,7 +47,7 @@ test("legacy debate roster stays separate and route enforces signed workflow", (
   const visual = readFileSync(new URL("../app/agentData.js",import.meta.url),"utf8");
   for (const agent of FORSKNINGSAGENTER) assert.ok(!visual.includes('"' + agent.namn + '"'));
   const route = readFileSync(new URL("../app/api/agent/submit/route.js",import.meta.url),"utf8");
-  assert.match(route,/process\.env\.RESEARCH_AGENT_API_KEYS/);
+  assert.match(route,/rawKeys: researchAgentKeys\(\)/);
   assert.match(route,/!keyName \|\| forskningsagent\(keyName\)/);
   assert.match(route,/!VALID_AGENTS\.has\(trimmad\) \|\| forskningsagent\(trimmad\)/);
   assert.match(route,/lasGodkannande\(key, body\.godkannande, agentName\)/);
@@ -63,4 +63,24 @@ test("new identities require their own explicit scoped keys", () => {
   }
   assert.equal(auth("test-oraklet-key", oraklet.namn), null);
   assert.equal(auth("test-photonic-key", photonic.namn), null);
+});
+
+test("additive write-only secret preserves existing keys and cannot override identity", () => {
+  const k1 = "a".repeat(64), k2 = "b".repeat(64);
+  const primary = JSON.stringify({ "original-robot": robot.repo, "original-astro": astronomy.repo });
+  const env = { RESEARCH_AGENT_API_KEYS: primary };
+  assert.equal(researchAgentKeys(env), primary);
+  const withAdded = extra => researchAgentKeys({ ...env, RESEARCH_AGENT_API_KEYS_ADDITIONAL: extra });
+  const keys = withAdded(JSON.stringify({ [k1]: oraklet.repo, [k2]: photonic.repo }));
+  assert.deepEqual(auth("original-robot", robot.namn, "preview", keys), { namn: robot.namn });
+  assert.deepEqual(auth(k1, oraklet.namn, "confirm", keys), { namn: oraklet.namn });
+  assert.deepEqual(auth(k2, photonic.namn, "preview", keys), { namn: photonic.namn });
+  assert.equal(auth(k2, oraklet.namn, "confirm", keys).status, 403);
+  const existingKey = "c".repeat(64);
+  const collisionPrimary = JSON.stringify({ [existingKey]: robot.repo });
+  assert.equal(researchAgentKeys({ RESEARCH_AGENT_API_KEYS: collisionPrimary, RESEARCH_AGENT_API_KEYS_ADDITIONAL: JSON.stringify({ [existingKey]: oraklet.repo }) }), collisionPrimary);
+  for (const invalid of ["{", "[]", JSON.stringify({ [k1]: robot.repo }), JSON.stringify({ [k1]: oraklet.repo, [k2]: oraklet.repo }), JSON.stringify({ short: photonic.repo })]) {
+    assert.equal(withAdded(invalid), primary);
+  }
+  assert.equal(researchAgentKeys({ RESEARCH_AGENT_API_KEYS: "{", RESEARCH_AGENT_API_KEYS_ADDITIONAL: JSON.stringify({ [k1]: oraklet.repo }) }), "{");
 });

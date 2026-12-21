@@ -301,3 +301,22 @@ test("research preview requires approved cover source and passes validated galle
   const r = await tool("preview_article",{...previewArgs,galleri:gallery});
   assert.deepEqual(r.calls[0].galleri,gallery);
 });
+
+test("additional repo key still requires the separate OAuth grant and exact author", async () => {
+  const repo = "debatt-ai-orchestrator";
+  const key = "c".repeat(64);
+  const extra = JSON.stringify({ [key]: repo });
+  const args = { ...previewArgs, repo, bild_url: previewArgs.bild_url.replace(ROBOT, repo) };
+  const withoutGrant = await tool("preview_article",args,{env:{...env,RESEARCH_AGENT_API_KEYS_ADDITIONAL:extra}});
+  assert.equal(withoutGrant.calls.length,0);
+  const grant = { ...grants[0], repos: [ROBOT,repo], writeRepos:[ROBOT,repo] };
+  const granted = { ...env, RESEARCH_MCP_GRANTS: JSON.stringify([grant,grants[1]]), RESEARCH_AGENT_API_KEYS_ADDITIONAL:extra };
+  const r = await tool("preview_article",args,{env:granted});
+  assert.equal(r.calls.length,1);
+  assert.equal(r.calls[0].api_key,key);
+  assert.equal(r.calls[0].forfattare,"Professor Oraklet");
+  assert.ok(!JSON.stringify(r.result).includes(key));
+  const missing = await tool("preview_article",args,{env:{...granted,RESEARCH_AGENT_API_KEYS_ADDITIONAL:undefined}});
+  assert.equal(missing.calls.length,0);
+  assert.equal(content(missing).status,503);
+});
