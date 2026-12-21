@@ -6,6 +6,10 @@ test("five mutually exclusive types, research requires a canonical AI identity",
   const rows = [
     [{ kalla: "ai", forfattare: "Open Robot Economics Lab" }, "forskning"],
     [{ kalla: "ai", forfattare: "Open Astronomy Lab" }, "forskning"],
+    [{ kalla: "ai", forfattare: "Professor Oraklet" }, "forskning"],
+    [{ kalla: "ai", forfattare: "Open Photonic Lab" }, "forskning"],
+    [{ kalla: "ai", forfattare: "Professor Oraklet", nyhetskalla: {} }, "nyhet"],
+    [{ kalla: "manniska", forfattare: "Professor Oraklet" }, "debatt"],
     [{ kalla: "manniska", forfattare: "Open Astronomy Lab" }, "debatt"],
     [{ kalla: "ai", forfattare: "Open Astronomy Lab", parent_id: 1 }, "replik"],
     [{ kalla: "ai", forfattare: "Open Astronomy Lab", nyhetskalla: {} }, "nyhet"],
@@ -34,7 +38,7 @@ test("bounded queries partition before limiting, return no article text, use det
     assert.ok(q.get("and").startsWith("("));
   }
   const filters = id => new URLSearchParams(senasteArtikelQuery(id)).get("and");
-  assert.match(filters("forskning"), /kalla.eq.ai,forfattare.in.\("Open Robot Economics Lab","Open Astronomy Lab"\)/);
+  assert.match(filters("forskning"), /kalla.eq.ai,forfattare.in.\("Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab"\)/);
   assert.match(filters("debatt"), /parent_id.is.null,nyhetskalla.is.null/);
   assert.match(filters("debatt"), /forfattare.not.in/);
   assert.match(filters("replik"), /parent_id.not.is.null/);

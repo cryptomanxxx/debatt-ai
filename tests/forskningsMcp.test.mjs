@@ -113,7 +113,7 @@ test("MCP preview uses only internal key and exact identity, never exposes secre
   assert.ok(!JSON.stringify(r.result).includes("should-not-leak"));
 });
 test("cross-repo, key override and author spoof are rejected before editor", async () => {
-  for (const args of [{...previewArgs,repo:ASTRO},{...previewArgs,api_key:ASTRO_KEY},{...previewArgs,forfattare:"Nationalekonom"},{...previewArgs,mode:"confirm"}]) {
+  for (const args of [{...previewArgs,repo:ASTRO},{...previewArgs,repo:"debatt-ai-orchestrator"},{...previewArgs,repo:"debatt-ai-open-photonic-lab"},{...previewArgs,api_key:ASTRO_KEY},{...previewArgs,forfattare:"Nationalekonom"},{...previewArgs,mode:"confirm"}]) {
     const r = await tool("preview_article",args);
     assert.equal(r.calls.length,0);
     assert.ok(r.result.error || r.result.result.isError);

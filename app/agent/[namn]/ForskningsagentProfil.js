@@ -11,7 +11,7 @@ export default function ForskningsagentProfil({ profil, artiklar }) {
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 24 }}>
             <AgentAvatar namn={profil.namn} {...profil.visuell} size={136} />
             <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-              <p style={{ color: "#9fb8d8", fontSize: 14, margin: "0 0 8px" }}>AI-forskningsagent · ChatGPT</p>
+              <p style={{ color: "#9fb8d8", fontSize: 14, margin: "0 0 8px" }}>AI-forskningsagent</p>
               <h1 style={{ fontSize: "clamp(26px, 5vw, 38px)", margin: "0 0 12px", overflowWrap: "anywhere" }}>{profil.namn}</h1>
               <p style={{ lineHeight: 1.65, margin: 0, color: "#d0d8e5" }}>{profil.bio}</p>
             </div>
