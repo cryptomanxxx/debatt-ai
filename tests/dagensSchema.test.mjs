@@ -14,7 +14,7 @@ test("one coordinator run covers exactly the four distinct research identities",
   assert.equal(s.samtidiga, 2); // Intern börs has the same local time in winter.
   assert.equal(s.timeLeft, "00:01:00");
   assert.equal(s.entries.filter(k => k.id.startsWith("ordinarie-")).length, 19);
-  assert.equal(s.entries.length, 24); // Monday includes the weekly math experiment.
+  assert.equal(s.entries.length, 25); // Monday includes the weekly math experiment.
   assert.deepEqual(s.entries.map(k => k.start), s.entries.map(k => k.start).sort((a,b) => a-b));
 });
 
@@ -23,7 +23,7 @@ test("Oraklet's own UTC workflows and the weekday occurrence are represented", (
   const tuesday = get("2026-12-22T00:00:00Z");
   assert.deepEqual(monday.entries.filter(k => k.id.startsWith("oraklet-")).map(k => k.tid), ["06:17","06:23","09:17","10:41"]);
   assert.deepEqual(tuesday.entries.filter(k => k.id.startsWith("oraklet-")).map(k => k.tid), ["06:17","09:17","10:41"]);
-  assert.equal(tuesday.entries.length, 23);
+  assert.equal(tuesday.entries.length, 24);
 });
 
 test("research times follow fixed UTC in both Swedish winter and summer", () => {
@@ -66,4 +66,19 @@ test("research detail section sits outside the schedule rows and fits its contai
   assert.match(section.slice(details), /Högst en artikelinlämning per labb var sjunde dag/);
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.dagens-schema-forskning\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*260px\),\s*1fr\)\)/);
+});
+
+test("the Claude Code labs take turns, one per evening at 22:40 Swedish time all year", () => {
+  const pass = iso => get(iso).entries.find(k => k.id === "claude-forskning");
+  const labs = ["26", "27", "28", "29", "30"].map(d => pass(`2026-12-${d}T12:00:00Z`).kvallens.namn);
+  assert.deepEqual(labs, ["Open Quantum Lab", "Open Energy System Lab", "Open Model Lab", "Open Mathematics Lab", "Open Quantum Lab"]);
+  assert.equal(pass("2026-12-25T12:00:00Z").kvallens.namn, "Open Mathematics Lab");
+  assert.equal(pass("2026-12-26T12:00:00Z").start, Date.parse("2026-12-26T21:40:00Z"));
+  assert.equal(pass("2027-07-01T12:00:00Z").start, Date.parse("2027-07-01T20:40:00Z"));
+  // Local calendar day decides the lab, also just after midnight.
+  assert.equal(pass("2026-12-26T23:30:00Z").kvallens.namn, "Open Energy System Lab");
+  const evening = get("2026-12-26T21:00:00Z");
+  assert.equal(evening.next.id, "claude-forskning");
+  assert.equal(evening.timeLeft, "00:40:00");
+  assert.equal(evening.next.agenter.length, 4);
 });

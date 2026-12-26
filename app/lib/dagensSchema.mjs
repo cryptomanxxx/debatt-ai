@@ -43,6 +43,16 @@ const FORSKNINGS_KORNINGAR = [
   { id: "oraklet-litteratur", h: 9, m: 41, namn: "Professor Oraklet – litteraturforskning", farg: "#f5d6a4", ikon: "📚" },
 ];
 
+// Source: the Claude Code scheduled task, 22:40 Europe/Stockholm (local time, not UTC).
+// One lab per evening, in this rotation counted from 2026-12-26. Keep in sync with the task.
+const CLAUDE_REPON = [
+  "debatt-ai-open-quantum-lab",
+  "debatt-ai-open-energy-system-lab",
+  "debatt-ai-open-model-lab",
+  "debatt-ai-open-mathematics-lab",
+];
+const CLAUDE_START = Date.UTC(2026, 11, 26);
+
 const stockholm = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
@@ -69,6 +79,13 @@ function schemaForDag(dag) {
       ...(k.gemensam ? { agenter: FORSKNINGS_REPON.map(repo => FORSKNINGSAGENTER.find(a => a.repo === repo)).filter(Boolean) } : {}),
     });
   }
+  const agenter = CLAUDE_REPON.map(repo => FORSKNINGSAGENTER.find(a => a.repo === repo)).filter(Boolean);
+  const tur = Math.round((dag - CLAUDE_START) / 86400000) % CLAUDE_REPON.length;
+  const kvallens = FORSKNINGSAGENTER.find(a => a.repo === CLAUDE_REPON[(tur + CLAUDE_REPON.length) % CLAUDE_REPON.length]);
+  entries.push({
+    id: "claude-forskning", h: 22, m: 40, tid: kl(22, 40), start: dag + (22 * 60 + 40) * 60000 - offset,
+    namn: `${kvallens.namn} – forskningspass`, farg: kvallens.visuell.ikonFarg, ikon: "🔬", agenter, kvallens,
+  });
   return entries.sort((a, b) => a.start - b.start || Number(Boolean(b.gemensam)) - Number(Boolean(a.gemensam)));
 }
 
