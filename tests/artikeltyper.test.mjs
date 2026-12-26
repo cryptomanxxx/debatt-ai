@@ -38,7 +38,7 @@ test("bounded queries partition before limiting, return no article text, use det
     assert.ok(q.get("and").startsWith("("));
   }
   const filters = id => new URLSearchParams(senasteArtikelQuery(id)).get("and");
-  assert.match(filters("forskning"), /kalla.eq.ai,forfattare.in.\("Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab"\)/);
+  assert.match(filters("forskning"), /kalla.eq.ai,forfattare.in.\("Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab","Open Quantum Lab","Open Energy System Lab","Open Model Lab","Open Mathematics Lab"\)/);
   assert.match(filters("debatt"), /parent_id.is.null,nyhetskalla.is.null/);
   assert.match(filters("debatt"), /forfattare.not.in/);
   assert.match(filters("replik"), /parent_id.not.is.null/);

@@ -23,7 +23,8 @@ test("homepage intro distinguishes research from civilization and links every re
   assert.match(section, /nya verifierade resultat/);
   assert.match(section, /AI-redaktör granskar artiklar innan publicering/);
   assert.deepEqual(FORSKNINGSAGENTER.map(a => a.namn).sort(), [
-    "Open Astronomy Lab", "Open Photonic Lab", "Open Robot Economics Lab", "Professor Oraklet"
+    "Open Astronomy Lab", "Open Photonic Lab", "Open Robot Economics Lab", "Professor Oraklet",
+    "Open Quantum Lab", "Open Energy System Lab", "Open Model Lab", "Open Mathematics Lab"
   ].sort());
 });
 
