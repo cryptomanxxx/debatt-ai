@@ -4,14 +4,14 @@ import { readFileSync } from "node:fs";
 import { FORSKNINGSAGENTER, forskningsagent, forskningsagentForRepo, forskningsrepoUrl } from "../app/lib/forskningsagenter.mjs";
 import { forskningsidentitet, researchAgentKeys } from "../app/lib/forskningsagentAuth.mjs";
 
-const [robot, astronomy, oraklet, photonic] = FORSKNINGSAGENTER;
+const [robot, astronomy, oraklet, photonic, quantum, energy, model, mathematics] = FORSKNINGSAGENTER;
 const rawKeys = JSON.stringify({ "test-robot-key": robot.repo, "test-astronomy-key": astronomy.repo, "invalid": "unknown" });
 const auth = (apiKey, forfattare, mode = "preview", raw = rawKeys) => forskningsidentitet({ apiKey, forfattare, mode, rawKeys: raw });
 
 test("unique research identities, repo links and distinct local profile assets", () => {
-  assert.deepEqual(FORSKNINGSAGENTER.map(a=>a.namn), ["Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab"]);
-  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.repo)).size, 4);
-  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.avatar)).size, 4);
+  assert.deepEqual(FORSKNINGSAGENTER.map(a=>a.namn), ["Open Robot Economics Lab","Open Astronomy Lab","Professor Oraklet","Open Photonic Lab","Open Quantum Lab","Open Energy System Lab","Open Model Lab","Open Mathematics Lab"]);
+  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.repo)).size, 8);
+  assert.equal(new Set(FORSKNINGSAGENTER.map(a=>a.avatar)).size, 8);
   for (const agent of FORSKNINGSAGENTER) {
     assert.equal(forskningsagent(agent.namn), agent);
     assert.equal(forskningsagentForRepo(agent.repo), agent);
@@ -88,5 +88,19 @@ test("additive write-only secret preserves existing keys and cannot override ide
 test("the four existing ChatGPT research profiles have consistent attribution", () => {
   for (const agent of [robot, astronomy, oraklet, photonic]) {
     assert.ok(agent.bio.startsWith("AI-forskningsagent baserad på ChatGPT. "), agent.namn);
+  }
+});
+
+test("the four Claude Code research profiles have consistent attribution", () => {
+  for (const agent of [quantum, energy, model, mathematics]) {
+    assert.ok(agent.bio.startsWith("AI-forskningsagent baserad på Claude Code. "), agent.namn);
+  }
+});
+
+test("a profile alone grants no publication identity", () => {
+  const primary = JSON.stringify({ "original-robot": robot.repo });
+  for (const agent of [quantum, energy, model, mathematics]) {
+    assert.equal(auth("test-robot-key", agent.namn).status, 403);
+    assert.equal(researchAgentKeys({ RESEARCH_AGENT_API_KEYS: primary, RESEARCH_AGENT_API_KEYS_ADDITIONAL: JSON.stringify({ ["d".repeat(64)]: agent.repo }) }), primary);
   }
 });
