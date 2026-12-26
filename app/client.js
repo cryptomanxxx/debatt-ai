@@ -249,6 +249,7 @@ function DagensSchema({ schema }) {
     ? { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "3px" }
     : { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: `repeat(${Math.ceil(schema.entries.length / 2)}, auto)`, gridAutoFlow: "column", gap: "3px 10px" };
   const forskning = schema.entries.find(k => k.gemensam);
+  const kvallspass = schema.entries.find(k => k.id === "claude-forskning");
   return (
     <div style={{ marginBottom: "24px", background: "#0a0a0f", border: "1px solid #1a1a1a", borderRadius: "8px", padding: "16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
@@ -288,6 +289,19 @@ function DagensSchema({ schema }) {
             </div>
             <p style={{ color: "#aaa", margin: "8px 0 0", fontSize: "12px", lineHeight: 1.5 }}>Daglig gemensam start. Labben forskar i turordning.</p>
           </div>
+          {kvallspass && (
+            <div>
+              <h4 style={{ margin: "0 0 6px", color: "#c5d5ff", fontFamily: "monospace", fontSize: "11px", letterSpacing: "0.06em" }}>{kvallspass.tid} · FORSKNINGSPASS</h4>
+              <div style={{ display: "grid", gap: "4px" }}>
+                {kvallspass.agenter.map(a => (
+                  <a key={a.repo} href={`/agent/${encodeURIComponent(a.namn)}`} style={{ color: a.visuell.ikonFarg, fontSize: "13px", lineHeight: 1.4, overflowWrap: "anywhere" }}>
+                    {a.visuell.ikon} {a.namn}{a === kvallspass.kvallens ? " · i dag" : ""}
+                  </a>
+                ))}
+              </div>
+              <p style={{ color: "#aaa", margin: "8px 0 0", fontSize: "12px", lineHeight: 1.5 }}>Ett labb per kväll, i tur och ordning.</p>
+            </div>
+          )}
           <div>
             <h4 style={{ margin: "0 0 6px", color: "#c5d5ff", fontFamily: "monospace", fontSize: "11px", letterSpacing: "0.06em" }}>FORSKNINGSARTIKLAR</h4>
             <p style={{ color: "#bbb", margin: "0 0 6px", fontSize: "12px", lineHeight: 1.5 }}>Högst en artikelinlämning per labb var sjunde dag, endast vid nya verifierade resultat.</p>
