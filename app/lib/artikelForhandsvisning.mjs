@@ -2,6 +2,7 @@
 // agent-API. Ingen HTML injiceras: tillåten markup blir React-element.
 import { simulationId, simulationCandidate, simulationLabel } from "./artikelSimulering.mjs";
 import { parseArtikelMarkup, insertArtikelKallank, artikelTokensText } from "./artikelMarkup.mjs";
+import { parseArtikelMarkdown, markdownOutsideFence } from "./artikelMarkdown.mjs";
 
 export function artikelKalla(artikel) {
   const k = artikel?.nyhetskalla;
@@ -14,9 +15,13 @@ export function artikelKalla(artikel) {
 export function artikelStycken(text, kalla = null) {
   // Behåll befintliga styckeindex: sparade argumentröster hör till dem.
   const paragraphs = (text || "").split("\n\n").filter(Boolean);
+  let fence = null;
   const tokensPerStycke = paragraphs.map(p => {
+    const markdown = markdownOutsideFence(p, fence);
+    fence = markdown.fence;
     const id = simulationId(p);
-    return id ? [{type:"simulation", id, text:simulationLabel(id)}] : parseArtikelMarkup(p);
+    return id ? [{type:"simulation", id, text:simulationLabel(id)}] :
+      (markdown.allow ? parseArtikelMarkdown(p) : null) ?? parseArtikelMarkup(p);
   });
   let matchIndex = -1;
   if (kalla?.namn && /^https?:\/\//i.test(kalla?.url || "")) {

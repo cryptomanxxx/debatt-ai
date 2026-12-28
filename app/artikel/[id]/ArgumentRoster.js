@@ -44,7 +44,9 @@ function renderTokens(tokens, keyPrefix, headingIds) {
     }
     if (t.type === "element" && Object.hasOwn(ELEMENT_STIL, t.tag)) {
       const path = `${keyPrefix}-${i}`;
-      const props = {key:path,style:ELEMENT_STIL[t.tag],id:headingIds.get(path)};
+      const alignment = (t.tag === "th" || t.tag === "td") && ["left","center","right"].includes(t.align) ? t.align : null;
+      const props = {key:path,style:alignment ? {...ELEMENT_STIL[t.tag],textAlign:alignment} : ELEMENT_STIL[t.tag],id:headingIds.get(path)};
+      if (t.tag === "th" && alignment) props.scope = "col";
       if (t.tag === "table") return (
         <div key={path} tabIndex={0} role="region" aria-label="Tabell" style={{overflowX:"auto",maxWidth:"100%",marginBottom:"0.75em"}}>
           <table style={ELEMENT_STIL.table}>{renderTokens(t.children,path,headingIds)}</table>
