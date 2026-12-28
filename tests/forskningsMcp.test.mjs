@@ -320,3 +320,54 @@ test("additional repo key still requires the separate OAuth grant and exact auth
   assert.equal(missing.calls.length,0);
   assert.equal(content(missing).status,503);
 });
+
+test("Claude Code publication bridge requires explicit repo grant and independent keys; signed approval stays repo-bound", async () => {
+  const labs = [
+    ["debatt-ai-open-quantum-lab", "Open Quantum Lab"],
+    ["debatt-ai-open-energy-system-lab", "Open Energy System Lab"],
+    ["debatt-ai-open-model-lab", "Open Model Lab"],
+    ["debatt-ai-open-mathematics-lab", "Open Mathematics Lab"],
+  ];
+  const repos = labs.map(([repo])=>repo);
+  const keys = ["1","2","3","4"].map(v=>v.repeat(64));
+  const provisioned = {...env, RESEARCH_AGENT_API_KEYS_CLAUDE_CODE: JSON.stringify(Object.fromEntries(repos.map((repo,i)=>[keys[i],repo])))};
+  const granted = {...provisioned, RESEARCH_MCP_GRANTS: JSON.stringify([
+    {...grants[0],repos:[ROBOT,...repos],writeRepos:[ROBOT,...repos]}, grants[1],
+  ])};
+  assert.deepEqual(content(await tool("list_research_agents",{}, {env:granted})).agents.map(a=>a.repo),[ROBOT,...repos]);
+  for (const [i,[repo,namn]] of labs.entries()) {
+    const args = {...previewArgs,repo,bild_url:previewArgs.bild_url.replace(ROBOT,repo)};
+    const ungranted = await tool("preview_article",args,{env:provisioned});
+    assert.equal(content(ungranted).status,403);
+    assert.equal(ungranted.calls.length,0);
+    const unconfigured = await tool("preview_article",args,{env:{...granted,RESEARCH_AGENT_API_KEYS_CLAUDE_CODE:undefined}});
+    assert.equal(content(unconfigured).status,503);
+    assert.equal(unconfigured.calls.length,0);
+    const otherClient = await tool("preview_article",args,{env:granted,bearer:await token({client_id:"astronomy-client"})});
+    assert.equal(content(otherClient).status,403);
+    const calls = [];
+    const signed = {token:"mock-signature",receipt:{id:31,artikel:{forfattare:namn,artikel:args.artikel}}};
+    const fixture = {calls,submit:async request=>{
+      const body = await request.json(); calls.push(body);
+      if (body.mode === "confirm") {
+        assert.deepEqual(body.godkannande,signed);
+        return Response.json({agent:namn,id:31,beslut:"publicera",publicerad:true,artikel_id:100});
+      }
+      return Response.json({agent:namn,id:31,beslut:"publicera",publicerad:false,godkannande:signed});
+    }};
+    const opts = {env:granted,fixture};
+    const draft = await tool("preview_article",args,opts);
+    assert.equal(calls[0].forfattare,namn);
+    assert.equal(calls[0].api_key,keys[i]);
+    assert.ok(!JSON.stringify(draft.result).includes(keys[i]));
+    const approval = content(draft).godkannande;
+    assert.ok(approval);
+    const swap = await tool("publish_article",{repo:repos[(i+1)%repos.length],godkannande:approval},opts);
+    assert.equal(content(swap).status,403);
+    assert.equal(calls.length,1);
+    const published = await tool("publish_article",{repo,godkannande:approval},opts);
+    assert.equal(content(published).publicerad,true);
+    assert.equal(calls[1].api_key,keys[i]);
+    assert.equal(calls[1].forfattare,namn);
+  }
+});

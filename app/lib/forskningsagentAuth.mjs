@@ -20,14 +20,14 @@ export function forskningsidentitet({ apiKey, forfattare, mode, rawKeys }) {
 }
 
 const EXTRA_REPOS = new Set(["debatt-ai-orchestrator", "debatt-ai-open-photonic-lab"]);
+const CLAUDE_REPOS = new Set([
+  "debatt-ai-open-quantum-lab", "debatt-ai-open-energy-system-lab",
+  "debatt-ai-open-model-lab", "debatt-ai-open-mathematics-lab",
+]);
 
-// The historical production secret is intentionally write-only. A distinct
-// additive secret allows new keys without exporting or replacing that secret.
-// Invalid supplemental config grants no additional identity and preserves the
-// original map (including its existing compatibility behavior).
-export function researchAgentKeys(env = process.env) {
-  const primary = env.RESEARCH_AGENT_API_KEYS;
-  const extra = env.RESEARCH_AGENT_API_KEYS_ADDITIONAL;
+// Each write-only supplemental secret is independent. A malformed or
+// conflicting addition is ignored atomically, preserving earlier valid keys.
+function addResearchKeys(primary, extra, allowedRepos) {
   if (!extra) return primary;
   try {
     const original = JSON.parse(primary);
@@ -36,12 +36,18 @@ export function researchAgentKeys(env = process.env) {
     if (!isMap(original) || !isMap(added)) return primary;
     const entries = Object.entries(added);
     const repos = new Set(Object.values(original));
-    if (!entries.length || entries.length > EXTRA_REPOS.size) return primary;
+    if (!entries.length || entries.length > allowedRepos.size) return primary;
     for (const [key, repo] of entries) {
-      if (!/^[a-f0-9]{64}$/.test(key) || !EXTRA_REPOS.has(repo) ||
+      if (!/^[a-f0-9]{64}$/.test(key) || !allowedRepos.has(repo) ||
           Object.hasOwn(original, key) || repos.has(repo)) return primary;
       repos.add(repo);
     }
     return JSON.stringify({ ...original, ...added });
   } catch { return primary; }
+}
+
+export function researchAgentKeys(env = process.env) {
+  const existing = addResearchKeys(env.RESEARCH_AGENT_API_KEYS,
+    env.RESEARCH_AGENT_API_KEYS_ADDITIONAL, EXTRA_REPOS);
+  return addResearchKeys(existing, env.RESEARCH_AGENT_API_KEYS_CLAUDE_CODE, CLAUDE_REPOS);
 }
