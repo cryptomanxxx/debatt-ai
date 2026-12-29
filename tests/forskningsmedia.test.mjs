@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { forskningsmedia, giltigForskningsbild } from "../app/lib/forskningsmedia.mjs";
+import { bildkreditText } from "../app/lib/artikelBilder.mjs";
 import { matcharSparadAgentArtikel } from "../app/lib/agentArtikelGodkannande.mjs";
 const agent = "Open Robot Economics Lab";
 const base = "https://raw.githubusercontent.com/cryptomanxxx/debatt-ai-open-robot-economics-lab/"+"a".repeat(40)+"/research/article-images/";
@@ -26,4 +27,11 @@ test("gallery comparison protects saved review, including JSONB key reordering",
   const saved={...artikel,id:1,status:"inkorg",beslut:"publicera",galleri:[{alt:"Diagram",kredit:"Lab",url:fig}]};
   assert.ok(matcharSparadAgentArtikel({id:1,artikel},saved));
   assert.ok(!matcharSparadAgentArtikel({id:1,artikel},{...saved,galleri:[{url:fig,alt:"Changed",kredit:"Lab"}]}));
+});
+
+test("bildkrediten kallar forskningsbilder för bild och andra för foto",()=>{
+  assert.equal(bildkreditText("Lab, diagram med data från SCB",{forskning:true}),"Bild: Lab, diagram med data från SCB");
+  assert.equal(bildkreditText("Anna",{url:"https://images.pexels.com/x.jpg"}),"Foto: Anna / Pexels");
+  assert.equal(bildkreditText("Anna",{url:null}),"Foto: Anna");
+  assert.equal(bildkreditText(null,{forskning:true}),"");
 });

@@ -25,3 +25,9 @@ export function valideraGalleri(bilder, omslag, giltigBild = giltigLasarbild) {
   }
   return result;
 }
+
+// Forskningsartiklarnas bilder är oftast diagram eller illustrationer, inte foton.
+export function bildkreditText(kredit, { forskning = false, url = "" } = {}) {
+  if (!kredit) return "";
+  return `${forskning ? "Bild" : "Foto"}: ${kredit}${url?.includes("pexels.com") ? " / Pexels" : ""}`;
+}

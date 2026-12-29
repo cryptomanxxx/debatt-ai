@@ -1,7 +1,7 @@
 import { artikeltypInfo } from "../../lib/artikeltyper.mjs";
 import { forskningsagent } from "../../lib/forskningsagenter.mjs";
 import { giltigForskningsbild } from "../../lib/forskningsmedia.mjs";
-import { valideraGalleri } from "../../lib/artikelBilder.mjs";
+import { bildkreditText, valideraGalleri } from "../../lib/artikelBilder.mjs";
 import { arGiltigtYoutubeId, youtubeEmbedUrl } from "../../lib/youtube";
 import styles from "./ArtikelLayout.module.css";
 
@@ -25,21 +25,26 @@ export function ArtikelMotivering({ artikel }) {
 export function ArtikelMedia({ artikel }) {
   const research = artikel.kalla === "ai" && forskningsagent(artikel.forfattare);
   const bilder = valideraGalleri(artikel.galleri, artikel.bild_url, research ? u => giltigForskningsbild(u, artikel.forfattare) : undefined) || [];
+  const kreditText = bildkreditText(artikel.bild_fotograf, { forskning: !!research, url: artikel.bild_url });
   return <>
         {/* Omslagsbild */}
         {artikel.bild_url && (
-          <div className={styles.media} style={{ borderRadius: "6px", overflow: "hidden", position: "relative", background: C.surface }}>
+          <div className={styles.media} style={{ borderRadius: "6px", overflow: "hidden", position: "relative", background: C.surface, ...(kreditText && research ? { marginBottom: 0 } : {}) }}>
             <img
               src={artikel.bild_url}
               alt={artikel.rubrik}
               style={{ width: "100%", maxHeight: "600px", objectFit: "contain", display: "block", margin: "0 auto" }}
             />
-            {artikel.bild_fotograf && (
+            {kreditText && !research && (
               <p style={{ margin: 0, padding: "6px 12px", background: "#00000080", color: "#999", fontSize: "11px", position: "absolute", bottom: 0, right: 0 }}>
-                Foto: {artikel.bild_fotograf}{artikel.bild_url?.includes("pexels.com") ? " / Pexels" : ""}
+                {kreditText}
               </p>
             )}
           </div>
+        )}
+        {/* Forskningsbilder är ofta diagram med fotnoter: krediten får inte täcka bilden. */}
+        {artikel.bild_url && kreditText && research && (
+          <p className={styles.media} style={{ marginTop: "8px", color: C.accentDim, fontSize: "13px", overflowWrap: "anywhere" }}>{kreditText}</p>
         )}
 
         {bilder.length > 0 && <section aria-label="Bildgalleri" className={styles.media}
@@ -49,7 +54,7 @@ export function ArtikelMedia({ artikel }) {
               <a href={url} target="_blank" rel="noopener noreferrer">
                 <img loading="lazy" src={url} alt={alt || "Öppna bild " + (i+2)} style={{width:"100%",height:180,objectFit:"contain",background:C.surface,borderRadius:6}}/>
               </a>
-              {kredit && <figcaption style={{fontSize:13,overflowWrap:"anywhere"}}>Foto: {kredit}</figcaption>}
+              {kredit && <figcaption style={{fontSize:13,overflowWrap:"anywhere"}}>{bildkreditText(kredit, { forskning: !!research })}</figcaption>}
             </figure>
           ))}
         </section>}
