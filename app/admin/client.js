@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Legend, ResponsiveContainer } from "recharts";
 import { BUILD_ID } from "../buildId";
+import { tolkaTaggar } from "../lib/taggar.mjs";
 import { KommentarModerering, ArtikelModereringStatistik } from "./Moderering";
 
 const SB_URL = "https://fmwxftnistkoqazfwnuj.supabase.co";
@@ -2963,14 +2964,18 @@ export default function AdminClient() {
 
   function startEdit(a) {
     setEditingId(a.id);
-    setEditData({ rubrik: a.rubrik, forfattare: a.forfattare, artikel: a.artikel });
+    setEditData({ rubrik: a.rubrik, forfattare: a.forfattare, artikel: a.artikel, taggar: (a.taggar || []).join(", ") });
   }
 
   async function saveEdit(id) {
     setActionLoading(id);
     try {
-      await updateArtikel(id, editData);
-      setArtiklar(prev => prev.map(a => a.id === id ? {...a, ...editData} : a));
+      const { taggar: taggText, ...changes } = editData;
+      // Skicka bara taggarna om de har ändrats, så att övriga redigeringar aldrig rör dem.
+      const nuvarande = (artiklar.find(a => a.id === id)?.taggar || []).join(", ");
+      if (taggText !== nuvarande) changes.taggar = tolkaTaggar(taggText);
+      await updateArtikel(id, changes);
+      setArtiklar(prev => prev.map(a => a.id === id ? {...a, ...changes} : a));
       setEditingId(null);
     } catch (e) { setError("Fel vid sparning: " + e.message); }
     setActionLoading(null);
@@ -3183,6 +3188,10 @@ export default function AdminClient() {
                       <div>
                         <label style={{ display:"block", fontSize:"11px", color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:"6px" }}>Författare</label>
                         <input value={editData.forfattare} onChange={e => setEditData(d => ({...d, forfattare:e.target.value}))} style={inp} />
+                      </div>
+                      <div>
+                        <label htmlFor={`taggar-${a.id}`} style={{ display:"block", fontSize:"11px", color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:"6px" }}>Taggar (separera med komma)</label>
+                        <input id={`taggar-${a.id}`} value={editData.taggar} onChange={e => setEditData(d => ({...d, taggar:e.target.value}))} style={inp} />
                       </div>
                       <div>
                         <label style={{ display:"block", fontSize:"11px", color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:"6px" }}>Artikeltext</label>
