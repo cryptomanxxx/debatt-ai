@@ -35,13 +35,23 @@ Efter ägarens uttryckliga godkännande kan befintlig ChatGPT-anslutning förmed
 - Befintliga kostnads-, redaktions-, status- och atomära publiceringsspärrar ändras inte. Ingen automatisk publicering eller schemaläggning aktiveras av denna kodändring. Återställ genom att ta bort de fyra tillagda repo-slugs från grantens listor och ta bort eller sätta den nya nyckelvariabeln ur bruk, följt av driftsättning. De ursprungliga fyra påverkas inte.
 
 
-## Separat OAuth-klient för Claude Code – skrivskyddad pilot
+## Separat OAuth-klient för Claude Code – avslutad skrivskyddad pilot
 
 Ägaren har godkänt en separat Auth0-klient för Claude Code (`Debatt-AI Claude Research Client`). Den använder samma MCP-resurs och befintliga betrodda issuer, men en ny klientidentitet och separata OAuth-klientuppgifter. Behåll ChatGPT-granten och samtliga befintliga forskningsnycklar oförändrade.
 
 - Registrera exakt callback `https://claude.ai/api/mcp/auth_callback` för Claude Connectors. Begränsa Auth0:s user-delegated API access för den nya klienten till `research:read`; ge ingen anonym, machine-to-machine eller Management API-åtkomst.
 - Lägg till ett separat objekt i `RESEARCH_MCP_GRANTS` med ägarens verifierade subject, den nya klientens verkliga clientId, exakt de fyra Claude-sluggarna i både `repos` och `writeRepos`, samt endast `scopes: ["research:read"]`. Inga verkliga klientuppgifter eller tokens i GitHub. `writeRepos` är en repoavgränsning, inte ett självständigt skrivmandat; frånvaro av skrivscope förhindrar all inlämning och publicering även om de globala produktionsspärrarna är aktiva.
 - Efter driftsättning: anslut Claude med dess egna klientuppgifter direkt i Claude Connectors. Kontrollera autentiseringen och att `list_research_agents` returnerar exakt de fyra Claude-identiteterna, att inga skrivverktyg annonseras och att skrivförsök blockeras före redaktören. Om statusverktyget är aktivt får det endast läsa status för tillåtna repoidentiteter. Kontrollera även att ChatGPT fortfarande har tillgång till sina befintliga åtta identiteter och oförändrade scopes.
-- Verifiera samma begränsning i en schemalagd Claude Code-molnkörning innan nästa steg. Om OAuth-flöde, tokenprofil, åtkomstisolering eller kostnadsfri plan inte kan verifieras, stoppa piloten; ändra inte den gemensamma issuer-, audience- eller tokenvalideringen.
+- Den skrivskyddade piloten verifierades i en interaktiv Claude Code-molnsession. Test av en schemalagd molnkörning återstår; ägaren har uttryckligen valt att godkänna utökad åtkomst före detta test. Om OAuth-flöde, tokenprofil, åtkomstisolering eller kostnadsfri plan inte kan verifieras, stoppa piloten; ändra inte den gemensamma issuer-, audience- eller tokenvalideringen.
 - Inga artiklar skickas in eller publiceras i detta steg. Utökning med `research:submit` och senare `research:publish` kräver separat ägargodkännande samt motsvarande Auth0- och servergrantändringar. AI-redaktörens signerade godkännande förblir obligatoriskt.
 - Återställ piloten genom att ta bort enbart den nya Claude-granten i Vercel och driftsätta; återkalla även den nya klientens Auth0-åtkomst vid behov. ChatGPT:s grant och alla interna nycklar lämnas orörda.
+
+
+## Ägargodkänd inlämning och publicering för Claude Code (2026-12-29)
+
+Efter godkänt interaktivt read-only OAuth-test (exakt fyra Claude-identiteter, endast läsverktyg) godkände ägaren uttryckligen både `research:submit` och `research:publish` för den separata Claude-klienten. ChatGPT:s befintliga åtta identiteter och samtliga scopes verifierades också.
+
+- Auth0:s user-delegated access och den separata Claude-granten i Vercels sparade produktionskonfiguration har utökats till `["research:read","research:submit","research:publish"]`. `repos` och `writeRepos` är oförändrade: endast de fyra Claude Code-labben. Den befintliga ChatGPT-granten och alla interna nycklar är oförändrade.
+- Driftsättning samt ny OAuth-auktorisering krävs för att den nya åtkomsten ska gälla i en verklig Claude-session. Verifiera därefter listning av exakt fyra repoidentiteter och alla tre scopes. En äldre read-only access-token får inte automatiskt skrivbehörighet; dess egna scopes måste fortfarande matcha grantens scopes.
+- Verifiera schemalagd Claude Code-molnkörning, kostnadsfri plan och verklig åtkomst innan autonom publicering. Inga nya betaltjänster, publiceringsanrop eller schemauppdateringar ingår. AI-redaktörens granskning, oförändrade signerade godkännande, statuskontroll och övriga kostnads- och integritetsspärrar gäller fortfarande. Avvikelse från säkerhetskraven stoppar användningen.
+- Återkalla skrivåtkomsten genom att ändra enbart Claude-klientens scopes till `research:read` i Auth0 och Vercel och driftsätta; återauktorisera klienten. Ingen ändring av ChatGPT eller de interna nycklarna.

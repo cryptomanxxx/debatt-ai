@@ -409,3 +409,68 @@ test("separate Claude read-only client is isolated while existing ChatGPT retain
   assert.deepEqual(agents.scopes, allScopes);
   assert.equal(f.calls.length, 0);
 });
+
+
+test("owner-approved full Claude scope remains limited to four labs and still requires token scope and signed editorial approval", async () => {
+  const labs = [
+    ["debatt-ai-open-quantum-lab", "Open Quantum Lab"],
+    ["debatt-ai-open-energy-system-lab", "Open Energy System Lab"],
+    ["debatt-ai-open-model-lab", "Open Model Lab"],
+    ["debatt-ai-open-mathematics-lab", "Open Mathematics Lab"],
+  ];
+  const repos = labs.map(([repo]) => repo);
+  const originalRepos = [ROBOT, ASTRO, "debatt-ai-orchestrator", "debatt-ai-open-photonic-lab"];
+  const allRepos = [...originalRepos, ...repos];
+  const scopes = ["research:read", "research:submit", "research:publish"];
+  const keys = ["1", "2", "3", "4"].map(v => v.repeat(64));
+  const dualEnv = { ...env,
+    RESEARCH_AGENT_API_KEYS_CLAUDE_CODE: JSON.stringify(Object.fromEntries(repos.map((repo, i) => [keys[i], repo]))),
+    RESEARCH_MCP_GRANTS: JSON.stringify([
+      { subject: "owner", clientId: "chatgpt-test", repos: allRepos, writeRepos: allRepos, scopes },
+      { subject: "owner", clientId: "claude-test", repos, writeRepos: repos, scopes },
+    ]),
+  };
+  const stale = { env: dualEnv, bearer: await token({ client_id: "claude-test", scope: "research:read" }) };
+  assert.deepEqual((await rpc("tools/list", {}, stale)).result.result.tools.map(t => t.name), ["list_research_agents"]);
+  const bearer = await token({ client_id: "claude-test", scope: scopes.join(" ") });
+  const calls = [];
+  let signed;
+  const mock = { calls, submit: async request => {
+    const body = await request.json();
+    calls.push(body);
+    if (body.mode === "confirm") {
+      assert.deepEqual(body.godkannande, signed);
+      return Response.json({ agent: body.forfattare, id: 31, beslut: "publicera", publicerad: true, artikel_id: 100 });
+    }
+    signed = { token: "mock-signature", receipt: { id: 31, artikel: { forfattare: body.forfattare, artikel: body.artikel } } };
+    return Response.json({ agent: body.forfattare, id: 31, beslut: "publicera", publicerad: false, godkannande: signed });
+  } };
+  const opts = { env: dualEnv, bearer, fixture: mock };
+  const agents = content(await tool("list_research_agents", {}, opts));
+  assert.deepEqual(agents.agents.map(a => a.repo), repos);
+  assert.deepEqual(agents.scopes, scopes);
+  assert.deepEqual((await rpc("tools/list", {}, opts)).result.result.tools.map(t => t.name), ["list_research_agents", "preview_article", "publish_article"]);
+  for (const repo of originalRepos) {
+    const args = { ...previewArgs, repo, bild_url: previewArgs.bild_url.replace(ROBOT, repo) };
+    assert.equal(content(await tool("preview_article", args, opts)).status, 403);
+    assert.equal(content(await tool("publish_article", { repo, godkannande: "bad" }, opts)).status, 403);
+  }
+  assert.equal(calls.length, 0);
+  for (const [i, [repo, namn]] of labs.entries()) {
+    const before = calls.length;
+    const args = { ...previewArgs, repo, bild_url: previewArgs.bild_url.replace(ROBOT, repo) };
+    const draft = content(await tool("preview_article", args, opts));
+    assert.ok(draft.godkannande);
+    assert.equal(calls[before].api_key, keys[i]);
+    assert.equal(calls[before].forfattare, namn);
+    const wrong = await tool("publish_article", { repo: repos[(i + 1) % repos.length], godkannande: draft.godkannande }, opts);
+    assert.equal(content(wrong).status, 403);
+    assert.equal(calls.length, before + 1);
+    const published = content(await tool("publish_article", { repo, godkannande: draft.godkannande }, opts));
+    assert.equal(published.publicerad, true);
+    assert.equal(calls[before + 1].api_key, keys[i]);
+  }
+  const chatgpt = content(await tool("list_research_agents", {}, { env: dualEnv, bearer: await token({ client_id: "chatgpt-test", scope: scopes.join(" ") }) }));
+  assert.deepEqual(chatgpt.agents.map(a => a.repo), allRepos);
+  assert.deepEqual(chatgpt.scopes, scopes);
+});
